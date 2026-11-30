@@ -190,8 +190,6 @@ type NotificationConfig struct {
 	ServerChan3ApiUrl     string `json:"serverChan3ApiUrl"`
 	ServerChanTitleAction *bool  `json:"serverChanTitleAction"`
 
-	SystemMsg *bool `json:"systemMsg"`
-
 	TelegramBotToken string `json:"telegramBotToken"`
 	TelegramChatId   string `json:"telegramChatId"`
 	TelegramTopicId  int    `json:"telegramTopicId"`

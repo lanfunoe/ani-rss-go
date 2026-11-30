@@ -25,7 +25,7 @@
 - **订阅**：Mikan、AnimeGarden、AniBT 番剧浏览与 RSS 订阅，备用 RSS，合集下载
 - **下载器**：qBittorrent、Transmission、Aria2
 - **整理**：自动重命名、集数偏移、洗版、TMDB / Bangumi / AniList 元数据刮削
-- **通知**：Telegram、邮件、Server 酱、Bark、WebHook、AstrBot、Shell、系统通知、Emby 媒体库刷新、文件移动、OpenList 上传
+- **通知**：Telegram、邮件、Server 酱、Bark、WebHook、AstrBot、Shell、Emby 媒体库刷新、文件移动、OpenList 上传
 - **联动**：Bangumi 授权与收藏同步，Emby WebHook 播放后自动点格子
 - **其他**：ICS 追番日历、在线播放、配置备份与恢复、IP 白名单
 
@@ -91,7 +91,7 @@ docker run -d --name ani-rss-go \
 
 ## TODO
 
-1. 非 Linux 平台支持（Windows、macOS）与开机自启
+1. 非 Linux 平台支持（Windows、macOS）
 2. MCP 服务
 3. 程序自动更新
 4. cicd

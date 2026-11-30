@@ -123,7 +123,6 @@ type Config struct {
 	SubtitleIndependentFolderEnabled *bool                `json:"subtitleIndependentFolderEnabled"`
 	SubtitleIndependentFolderName    string               `json:"subtitleIndependentFolderName"`
 	BgmApi                           string               `json:"bgmApi"`
-	AutoStart                        *bool                `json:"autoStart"`
 	AllowCors                        *bool                `json:"allowCors"`
 	Uuid                             string               `json:"uuid"`
 	JwtKey                           string               `json:"jwtKey"`
@@ -173,6 +172,5 @@ func (c *Config) GetAutoTrackersUpdate() bool {
 	return utils.Deref(c.AutoTrackersUpdate)
 }
 func (c *Config) GetAutoUpdate() bool        { return utils.Deref(c.AutoUpdate) }
-func (c *Config) GetAutoStart() bool         { return utils.Deref(c.AutoStart) }
 func (c *Config) GetConfigBackup() bool      { return utils.Deref(c.ConfigBackup) }
 func (c *Config) GetCustomEpisodeFlag() bool { return utils.Deref(c.CustomEpisode) }

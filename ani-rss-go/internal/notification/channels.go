@@ -511,12 +511,6 @@ func shellSend(n *entity.NotificationConfig, ani *entity.Ani, text string, statu
 	return err == nil
 }
 
-// systemSend 系统通知，未实现系统托盘，写入日志
-func systemSend(n *entity.NotificationConfig, ani *entity.Ani, text string, status entity.NotificationStatus) bool {
-	slog.Info("系统通知", "text", replaceTemplate(ani, n, text, status))
-	return true
-}
-
 // embyRefreshSend 延迟后扫描所选且仍存在的 Emby 媒体库
 func embyRefreshSend(n *entity.NotificationConfig, _ *entity.Ani, _ string, _ entity.NotificationStatus) bool {
 	if n.EmbyDelayed > 0 {

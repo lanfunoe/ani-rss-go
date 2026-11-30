@@ -45,7 +45,8 @@ export let configData = {
     "downloadCount": 0,
     "login": {
         "username": "admin",
-        "password": ""
+        "password": "",
+        "isDefault": false
     },
     "multiLoginForbidden": true,
     "loginEffectiveHours": 3,
@@ -126,7 +127,6 @@ export let configData = {
     "subtitleIndependentFolderEnabled": false,
     "subtitleIndependentFolderName": "Subs",
     "bgmApi": "https://api.bgm.tv",
-    "autoStart": false,
     "allowCors": false,
     "uuid": ""
 }

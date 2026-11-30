@@ -3,12 +3,10 @@ package config
 
 import (
 	"cmp"
-	"crypto/md5"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"math/big"
@@ -29,6 +27,12 @@ import (
 
 // FileName 配置文件名
 const FileName = "config.v2.json"
+
+// 默认登录信息，密码为 admin 的 MD5 摘要
+const (
+	DefaultUsername = "admin"
+	DefaultPassword = "21232f297a57a5a743894a0e4a801fc3"
+)
 
 var (
 	mu      sync.Mutex
@@ -85,8 +89,6 @@ func Default() *entity.Config {
 	downloadPath := filepath.Join(rootPath, "番剧")
 	ovaPath := filepath.Join(rootPath, "剧场版")
 	completedPath := filepath.Join(rootPath, "已完结番剧")
-
-	password := fmt.Sprintf("%x", md5.Sum([]byte("admin")))
 
 	notificationTemplate := `${emoji}${emoji}${emoji}
 事件类型: ${action}
@@ -173,8 +175,8 @@ telegram.org
 		ProxyPassword:             "",
 		DownloadCount:             new(0),
 		Login: &entity.Login{
-			Username: "admin",
-			Password: password,
+			Username: DefaultUsername,
+			Password: DefaultPassword,
 		},
 		MultiLoginForbidden:              new(true),
 		LoginEffectiveHours:              new(3),
@@ -242,7 +244,6 @@ telegram.org
 		SubtitleIndependentFolderEnabled: new(false),
 		SubtitleIndependentFolderName:    "Subs",
 		BgmApi:                           "https://api.bgm.tv",
-		AutoStart:                        new(false),
 		AllowCors:                        new(false),
 	}
 	c.ApiKey = strings.ToLower(randomString(64))

@@ -20,6 +20,11 @@ func handleNotificationTest(c *gin.Context) {
 	if !okBind {
 		return
 	}
+	// 旧配置可能包含已移除的通知类型
+	if !notification.Supported(in.NotificationType) {
+		fail(c, errors.New("该通知类型已不受支持"))
+		return
+	}
 	done := make(chan bool, 1)
 	go func() {
 		success := false

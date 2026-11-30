@@ -15,7 +15,6 @@ import (
 
 	"github.com/PuerkitoBio/goquery"
 
-	"ani-rss-go/internal/autostart"
 	"ani-rss-go/internal/config"
 	"ani-rss-go/internal/entity"
 	"ani-rss-go/internal/httpc"
@@ -30,9 +29,11 @@ func GetConfig() map[string]any {
 	var out map[string]any
 	json.Unmarshal(data, &out)
 	// 不向前端泄露密码摘要（token 按真实值返回，前端整体回传，清空输入框即为清除）
-	login := map[string]any{"username": "", "password": ""}
+	login := map[string]any{"username": "", "password": "", "isDefault": false}
 	if cfg.Login != nil {
 		login["username"] = cfg.Login.Username
+		// 仍使用默认用户名和密码时由前端提示修改
+		login["isDefault"] = cfg.Login.Username == config.DefaultUsername && cfg.Login.Password == config.DefaultPassword
 	}
 	out["login"] = login
 	// 令牌签名密钥不返回
@@ -73,7 +74,6 @@ func SetConfig(body map[string]json.RawMessage) (bool, error) {
 			}
 		}
 	}
-	oldAutoStart := tx.GetAutoStart()
 	oldRssSleep, oldRenameSleep := utils.Deref(tx.RssSleepMinutes), utils.Deref(tx.RenameSleepSeconds)
 	if err := config.Merge(tx.Config, body); err != nil {
 		return false, err
@@ -92,12 +92,6 @@ func SetConfig(body map[string]json.RawMessage) (bool, error) {
 	if tx.GetCustomEpisodeFlag() && tx.CustomEpisodeStr != "" {
 		if err := checkRegex(tx.CustomEpisodeStr); err != nil {
 			return false, fmt.Errorf("自定义集数正则「%s」无效：%w", tx.CustomEpisodeStr, err)
-		}
-	}
-	// 开机自启发生改变，同步失败时不保存设置
-	if tx.GetAutoStart() != oldAutoStart {
-		if err := autostart.Sync(tx.GetAutoStart()); err != nil {
-			return false, err
 		}
 	}
 	// 时间间隔发生改变时重启任务

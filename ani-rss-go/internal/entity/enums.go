@@ -55,7 +55,6 @@ const (
 	NotifyTypeEmbyRefresh    = "EMBY_REFRESH"
 	NotifyTypeMail           = "MAIL"
 	NotifyTypeServerChan     = "SERVER_CHAN"
-	NotifyTypeSystem         = "SYSTEM"
 	NotifyTypeTelegram       = "TELEGRAM"
 	NotifyTypeWebHook        = "WEB_HOOK"
 	NotifyTypeShell          = "SHELL"

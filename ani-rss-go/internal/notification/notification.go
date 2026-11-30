@@ -46,7 +46,6 @@ var senders = map[string]sender{
 	entity.NotifyTypeEmbyRefresh:    embyRefreshSend,
 	entity.NotifyTypeMail:           mailSend,
 	entity.NotifyTypeServerChan:     serverChanSend,
-	entity.NotifyTypeSystem:         systemSend,
 	entity.NotifyTypeTelegram:       telegramSend,
 	entity.NotifyTypeWebHook:        webHookSend,
 	entity.NotifyTypeShell:          shellSend,
@@ -54,6 +53,12 @@ var senders = map[string]sender{
 	entity.NotifyTypeOpenListUpload: openListUploadSend,
 	entity.NotifyTypeBark:           barkSend,
 	entity.NotifyTypeAstrBot:        astrBotSend,
+}
+
+// Supported 通知类型是否有对应的渠道
+func Supported(notificationType string) bool {
+	_, ok := senders[notificationType]
+	return ok
 }
 
 // Send 异步发送通知
