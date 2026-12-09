@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"ani-rss-go/internal/config"
+	"ani-rss-go/internal/emby"
 	"ani-rss-go/internal/entity"
 	"ani-rss-go/internal/notification"
 	"ani-rss-go/internal/service"
@@ -74,7 +75,7 @@ func handleGetEmbyViews(c *gin.Context) {
 	if !okBind {
 		return
 	}
-	views, err := notification.EmbyViewList(in)
+	views, err := emby.Views(in.EmbyHost, in.EmbyApiKey)
 	if err != nil {
 		fail(c, err)
 		return

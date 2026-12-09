@@ -35,6 +35,7 @@ func NewServer(port, webDir string) *Server {
 	api.Any("/ping", handlePing)
 	api.GET("/custom.js", handleCustomJs)
 	api.GET("/custom.css", handleCustomCss)
+	api.GET("/theme.css", handleThemeCss)
 
 	api.Use(authMiddleware())
 	registerAPI(api)
@@ -103,6 +104,7 @@ func registerAPI(api *gin.RouterGroup) {
 	api.POST("/trackersUpdate", handleTrackersUpdate)
 	api.POST("/testProxy", handleTestProxy)
 	api.POST("/downloadLoginTest", handleDownloadLoginTest)
+	api.GET("/themes", handleThemes)
 	// BackupController
 	api.GET("/exportBackup", handleExportBackup)
 	api.POST("/importBackup", handleImportBackup)
@@ -129,6 +131,7 @@ func registerAPI(api *gin.RouterGroup) {
 	api.GET("/downloadLogs", handleDownloadLogs)
 	// AboutController
 	api.POST("/about", handleAbout)
+	api.POST("/runtime", handleRuntimeInfo)
 	api.POST("/stop", handleStop)
 	api.POST("/update", handleUpdate)
 	// NotificationController + EmbyController

@@ -25,9 +25,9 @@
 - **订阅**：Mikan、AnimeGarden、AniBT 番剧浏览与 RSS 订阅，备用 RSS，合集下载
 - **下载器**：qBittorrent、Transmission、Aria2
 - **整理**：自动重命名、集数偏移、洗版、TMDB / Bangumi / AniList 元数据刮削
-- **通知**：Telegram、邮件、Server 酱、Bark、WebHook、AstrBot、Shell、Emby 媒体库刷新、文件移动、OpenList 上传
+- **通知**：Telegram、邮件、Server 酱、Bark、WebHook、AstrBot、Shell、Emby / Jellyfin 媒体库刷新、文件移动、OpenList 上传
 - **联动**：Bangumi 授权与收藏同步，Emby WebHook 播放后自动点格子
-- **其他**：ICS 追番日历、在线播放、配置备份与恢复、IP 白名单
+- **其他**：ICS 追番日历、在线播放、在线主题、配置备份与恢复、IP 白名单
 
 ## Docker 部署
 

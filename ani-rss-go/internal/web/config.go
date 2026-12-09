@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -28,6 +29,33 @@ func handleCustomCss(c *gin.Context) {
 	noCache(c)
 	css := cmp.Or(config.Get().CustomCss, "/* empty css */")
 	c.Data(http.StatusOK, "text/css; charset=utf-8", []byte(css))
+}
+
+// handleThemeCss 通过 @import 引入当前主题样式，默认主题返回空 CSS
+func handleThemeCss(c *gin.Context) {
+	noCache(c)
+	css := "/* empty css */"
+	if theme := config.Get().Theme; strings.TrimSpace(theme.URL) != "" {
+		separator := "?"
+		if strings.Contains(theme.URL, "?") {
+			separator = "&"
+		}
+		css = fmt.Sprintf("@import url('%s%st=%d');", theme.URL, separator, theme.T)
+	}
+	c.Data(http.StatusOK, "text/css; charset=utf-8", []byte(css))
+}
+
+func handleThemes(c *gin.Context) {
+	refresh, valid := boolParam(c, "refresh", false)
+	if !valid {
+		return
+	}
+	themes, err := service.Themes(refresh)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, themes)
 }
 
 func noCache(c *gin.Context) {

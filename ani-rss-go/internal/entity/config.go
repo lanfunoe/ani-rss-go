@@ -90,6 +90,7 @@ type Config struct {
 	Version                          string               `json:"version"`
 	BgmImageSize                     string               `json:"bgmImageSize"`
 	CustomCss                        string               `json:"customCss"`
+	Theme                            Theme                `json:"theme"`
 	CustomJs                         string               `json:"customJs"`
 	CustomEpisode                    *bool                `json:"customEpisode"`
 	CustomEpisodeStr                 string               `json:"customEpisodeStr"`

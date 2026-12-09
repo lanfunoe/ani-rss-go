@@ -87,6 +87,14 @@ export let configData = {
     "version": "3.1.69",
     "bgmImageSize": "medium",
     "customCss": "",
+    "theme": {
+        "name": "默认",
+        "author": "",
+        "description": "",
+        "url": "",
+        "tags": [],
+        "t": 0
+    },
     "customJs": "",
     "customEpisode": false,
     "customEpisodeStr": "",

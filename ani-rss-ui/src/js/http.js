@@ -50,6 +50,12 @@ export let deleteAni = (deleteFiles, ids) => api.post(`api/deleteAni?deleteFiles
 export let about = () => api.post('api/about')
 
 /**
+ * 查看 Go 运行时信息
+ * @returns {Promise<unknown>}
+ */
+export let runtime = () => api.post('api/runtime')
+
+/**
  * 更新
  * @returns {Promise<unknown>}
  */
@@ -381,3 +387,10 @@ export let aniBT = (season, bgmUrl, text) => api.post('api/aniBT', {
 export let deleteTorrent = (id, hash) => api.post(`api/deleteTorrent?id=${id}&hash=${hash}`)
 
 export let ping = () => api.get("api/ping")
+
+/**
+ * 获取在线主题列表
+ * @param refresh 是否强制刷新
+ * @returns {Promise<unknown>}
+ */
+export let themes = (refresh = false) => api.get(`api/themes?refresh=${refresh}`)

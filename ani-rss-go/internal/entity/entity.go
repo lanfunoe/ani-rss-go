@@ -512,6 +512,54 @@ type About struct {
 	UpdateInfo
 }
 
+// RuntimeInfo Go 运行环境信息，内存单位为字节，时间单位为毫秒
+type RuntimeInfo struct {
+	GoVersion  string `json:"goVersion"`
+	OS         string `json:"os"`
+	Arch       string `json:"arch"`
+	NumCPU     int    `json:"numCpu"`
+	GoMaxProcs uint64 `json:"goMaxProcs"`
+	Timezone   string `json:"timezone"`
+	StartTime  int64  `json:"startTime"`
+	Uptime     int64  `json:"uptime"`
+	// HeapAlloc 堆上对象占用
+	HeapAlloc uint64 `json:"heapAlloc"`
+	// HeapGoal 触发下一轮 GC 的堆大小
+	HeapGoal uint64 `json:"heapGoal"`
+	// Memory 运行时向系统申请且未归还的内存
+	Memory uint64 `json:"memory"`
+	// Stack 协程栈占用
+	Stack uint64 `json:"stack"`
+	// MemoryLimit 软内存上限 GOMEMLIMIT，未设置时为 0
+	MemoryLimit uint64 `json:"memoryLimit"`
+	Goroutines  uint64 `json:"goroutines"`
+	// Threads 运行时持有的系统线程数
+	Threads uint64 `json:"threads"`
+	// GOGC 为 -1 表示关闭 GC
+	GOGC    int64  `json:"gogc"`
+	GCCount uint64 `json:"gcCount"`
+	// GCCPUTime GC 累计占用的 CPU 时间
+	GCCPUTime int64 `json:"gcCpuTime"`
+}
+
+// Theme 界面主题
+type Theme struct {
+	Name        string `json:"name"`
+	Author      string `json:"author"`
+	Description string `json:"description"`
+	// URL 主题 CSS 地址，默认主题为空
+	URL  string   `json:"url"`
+	Tags []string `json:"tags"`
+	// T 选择主题时的时间戳，追加在 CSS 地址后以刷新浏览器缓存
+	T int64 `json:"t"`
+}
+
+// Themes 在线主题仓库索引
+type Themes struct {
+	Tags   []string `json:"tags"`
+	Themes []Theme  `json:"themes"`
+}
+
 // WebUI 上传的 WebUI 描述文件 webui.json
 type WebUI struct {
 	Owner    string `json:"owner"`

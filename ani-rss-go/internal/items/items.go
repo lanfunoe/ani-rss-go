@@ -256,15 +256,22 @@ func GetItemsByRssPublic(ani *entity.Ani, rssURL, subgroupName string) ([]*entit
 		}
 	}
 
-	// 按集数去重，保留首次出现的位置，条目取 RSS 中靠前（较新）的一条
-	index := map[float64]int{}
+	// 同一集按发布时间升序，去重保留最后发布的条目
+	pubMilli := func(it *entity.Item) int64 {
+		if it.PubDate == nil {
+			return 0
+		}
+		return it.PubDate.UnixMilli()
+	}
+	slices.SortStableFunc(filtered, func(a, b *entity.Item) int {
+		return cmp.Or(cmp.Compare(a.Episode, b.Episode), cmp.Compare(pubMilli(a), pubMilli(b)))
+	})
 	var out []*entity.Item
 	for _, item := range filtered {
-		if i, exists := index[item.Episode]; exists {
-			out[i] = item
+		if n := len(out); n > 0 && out[n-1].Episode == item.Episode {
+			out[n-1] = item
 			continue
 		}
-		index[item.Episode] = len(out)
 		out = append(out, item)
 	}
 	return out, nil

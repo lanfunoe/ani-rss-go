@@ -9,7 +9,6 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"html/template"
 	"log/slog"
@@ -30,6 +29,7 @@ import (
 
 	"ani-rss-go/internal/config"
 	"ani-rss-go/internal/download"
+	"ani-rss-go/internal/emby"
 	"ani-rss-go/internal/entity"
 	"ani-rss-go/internal/httpc"
 	"ani-rss-go/internal/store"
@@ -511,33 +511,22 @@ func shellSend(n *entity.NotificationConfig, ani *entity.Ani, text string, statu
 	return err == nil
 }
 
-// embyRefreshSend 延迟后扫描所选且仍存在的 Emby 媒体库
+// embyRefreshSend 延迟后扫描所选且仍存在的 Emby / Jellyfin 媒体库
 func embyRefreshSend(n *entity.NotificationConfig, _ *entity.Ani, _ string, _ entity.NotificationStatus) bool {
 	if n.EmbyDelayed > 0 {
 		time.Sleep(time.Duration(n.EmbyDelayed) * time.Second)
 	}
-	views, err := EmbyViewList(n)
+	views, err := emby.Views(n.EmbyHost, n.EmbyApiKey)
 	if err != nil {
 		slog.Error(err.Error())
 		return false
 	}
-	query := "Recursive=true&ImageRefreshMode=Default&MetadataRefreshMode=Default&ReplaceAllImages=false&ReplaceAllMetadata=false"
-	for _, view := range views {
-		if !slices.Contains(n.EmbyRefreshViewIds, view.ID) {
-			continue
-		}
-		resp, err := httpc.Post(strings.TrimRight(n.EmbyHost, "/")+"/emby/Items/"+view.ID+"/Refresh?"+query).
-			Set("X-Emby-Token", n.EmbyApiKey).
-			Do()
-		if err != nil {
-			return false
-		}
-		resp.Body.Close()
-		if err := resp.AssertStatus(); err != nil {
-			slog.Error("扫描 Emby 媒体库出错", "id", view.ID, "name", view.Name, "status", resp.StatusCode)
-			continue
-		}
-		slog.Info("正在扫描 Emby 媒体库", "id", view.ID, "name", view.Name)
+	views = slices.DeleteFunc(views, func(view entity.EmbyView) bool {
+		return !slices.Contains(n.EmbyRefreshViewIds, view.ID)
+	})
+	if err := emby.Refresh(n.EmbyHost, n.EmbyApiKey, views); err != nil {
+		slog.Error(err.Error())
+		return false
 	}
 	return true
 }
@@ -1069,40 +1058,6 @@ func TgUpdates(n *entity.NotificationConfig) ([]map[string]any, error) {
 		})
 	}
 	return chats, nil
-}
-
-// EmbyViewList 获取 Emby 媒体库列表
-func EmbyViewList(n *entity.NotificationConfig) ([]entity.EmbyView, error) {
-	if n.EmbyHost == "" {
-		return nil, errors.New("embyHost 为空")
-	}
-	if n.EmbyApiKey == "" {
-		return nil, errors.New("embyApiKey 为空")
-	}
-	resp, err := httpc.Get(strings.TrimRight(n.EmbyHost, "/")+"/Library/MediaFolders").
-		Set("X-Emby-Token", n.EmbyApiKey).
-		Do()
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if err := resp.AssertStatus(); err != nil {
-		return nil, fmt.Errorf("embyHost 响应异常: %d", resp.StatusCode)
-	}
-	out := struct {
-		Items []struct {
-			ID   string `json:"Id"`
-			Name string `json:"Name"`
-		} `json:"Items"`
-	}{}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, err
-	}
-	views := make([]entity.EmbyView, 0, len(out.Items))
-	for _, item := range out.Items {
-		views = append(views, entity.EmbyView{ID: item.ID, Name: item.Name})
-	}
-	return views, nil
 }
 
 func postJSON(u string, body any) bool {

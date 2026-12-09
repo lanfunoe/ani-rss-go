@@ -44,6 +44,10 @@ func handleAbout(c *gin.Context) {
 	ok(c, service.GetAbout(buildinfo.Version))
 }
 
+func handleRuntimeInfo(c *gin.Context) {
+	ok(c, service.GetRuntimeInfo())
+}
+
 // handleUpdate 更新程序，Go 版本需手动替换二进制
 func handleUpdate(c *gin.Context) {
 	fail(c, errors.New("Go 版本不支持自动更新，请手动下载新版本"))
