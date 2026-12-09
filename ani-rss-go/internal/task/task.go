@@ -12,6 +12,7 @@ import (
 
 	"github.com/robfig/cron/v3"
 
+	"ani-rss-go/internal/buildinfo"
 	"ani-rss-go/internal/config"
 	"ani-rss-go/internal/download"
 	"ani-rss-go/internal/entity"
@@ -227,7 +228,7 @@ func bgmTask(ctx context.Context) {
 	}
 }
 
-// cronTask 每日定时任务：配置备份、Trackers 更新
+// cronTask 每日定时任务：配置备份、Trackers 更新、程序自动更新
 func cronTask() {
 	scheduler = cron.New(cron.WithSeconds(), cron.WithChain(cron.Recover(cron.DefaultLogger)))
 	jobs := []struct {
@@ -238,6 +239,8 @@ func cronTask() {
 		{"0 0 0 * * *", service.Backup},
 		// 每天 1 点更新 Trackers
 		{"0 0 1 * * *", autoTrackersUpdate},
+		// 每天 6 点自动更新程序
+		{"0 0 6 * * *", autoUpdate},
 	}
 	for _, job := range jobs {
 		if _, err := scheduler.AddFunc(job.spec, job.fn); err != nil {
@@ -256,5 +259,25 @@ func autoTrackersUpdate() {
 	slog.Info("定时任务 开始更新 Trackers")
 	if err := download.UpdateTrackers(cfg); err != nil {
 		slog.Error("更新 Trackers 失败", "error", err)
+	}
+}
+
+// autoUpdate 开启自动更新时检测新版本，跨小版本的更新需手动进行
+func autoUpdate() {
+	if !config.Get().GetAutoUpdate() {
+		return
+	}
+	slog.Info("定时任务 自动更新")
+	about := service.GetAbout(buildinfo.Version)
+	if !about.Update {
+		return
+	}
+	if !about.AutoUpdate {
+		slog.Info("检测到可更新版本 v" + about.Latest + "，跨小版本需手动更新")
+		return
+	}
+	slog.Info("检测到可更新版本 v" + about.Latest)
+	if err := service.Update(about); err != nil {
+		slog.Error("自动更新失败", "latest", about.Latest, "error", err)
 	}
 }

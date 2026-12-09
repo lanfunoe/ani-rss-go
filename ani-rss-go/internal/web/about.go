@@ -1,7 +1,6 @@
 package web
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -48,7 +47,13 @@ func handleRuntimeInfo(c *gin.Context) {
 	ok(c, service.GetRuntimeInfo())
 }
 
-// handleUpdate 更新程序，Go 版本需手动替换二进制
+// handleUpdate 更新程序，替换完成后自动重启
 func handleUpdate(c *gin.Context) {
-	fail(c, errors.New("Go 版本不支持自动更新，请手动下载新版本"))
+	about := service.GetAbout(buildinfo.Version)
+	if err := service.Update(about); err != nil {
+		slog.Error("更新失败", "latest", about.Latest, "error", err)
+		fail(c, fmt.Errorf("更新失败 %s, %w", about.Latest, err))
+		return
+	}
+	okMsg(c, nil, "更新成功, 正在重启...")
 }
