@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"path"
 	"slices"
+	"strings"
 
 	"ani-rss-go/internal/entity"
 	"ani-rss-go/internal/httpc"
@@ -56,6 +58,18 @@ type aniBTItem struct {
 	Size        int64  `json:"size"`
 }
 
+const aniBTCoverVariant = "/v4/w360.webp"
+
+// aniBTCoverURL 使用官网海报的 360 宽缩放版本，原图过大会导致缩小后断线
+func aniBTCoverURL(cover string) string {
+	u, err := url.Parse(cover)
+	if err != nil || u.Path == "" || strings.HasSuffix(u.Path, aniBTCoverVariant) {
+		return cover
+	}
+	u.Path = strings.TrimSuffix(u.Path, path.Ext(u.Path)) + aniBTCoverVariant
+	return u.String()
+}
+
 // aniBTCatalog 获取 AniBT 番剧目录，按评分排序并标记已订阅
 func aniBTCatalog(query *RssSourceQuery) (*RssSourceCatalog, error) {
 	season, bgmId := query.Season, ""
@@ -103,7 +117,7 @@ func aniBTCatalog(query *RssSourceQuery) (*RssSourceCatalog, error) {
 				BgmUrl: bgmSubjectURL(id),
 				URL:    animeURL,
 				Title:  cmp.Or(anime.Title.Primary, anime.Title.Chinese, anime.Title.Romaji),
-				Cover:  anime.Cover,
+				Cover:  aniBTCoverURL(anime.Cover),
 				Score:  anime.Rating,
 				Exists: bgmIdSet[id],
 			})

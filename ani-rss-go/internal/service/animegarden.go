@@ -55,7 +55,7 @@ func animeGardenCatalog(bgmUrl string) (*RssSourceCatalog, error) {
 		if info == nil {
 			return nil, errors.New("获取 bgmInfo 失败!")
 		}
-		anime := animeGardenAnime(bgmId, GetFinalName(info), info.Image("small"))
+		anime := animeGardenAnime(bgmId, GetFinalName(info), info.Image("common"))
 		anime.Exists = true
 		catalog.Weeks = append(catalog.Weeks, RssSourceWeek{WeekLabel: "搜索", Items: []RssSourceAnime{anime}})
 		catalog.TotalItem = 1
@@ -79,7 +79,7 @@ func animeGardenCatalog(bgmUrl string) (*RssSourceCatalog, error) {
 	weekMap := map[string][]RssSourceAnime{}
 	for _, subject := range out.Subjects {
 		id := string(subject.ID)
-		anime := animeGardenAnime(id, subject.Name, animeGardenBgmHost+"/bangumi/subject/"+id+"/poster.jpeg?quality=small")
+		anime := animeGardenAnime(id, subject.Name, animeGardenBgmHost+"/bangumi/subject/"+id+"/poster.jpeg?quality=common")
 		anime.Score = scores[id]
 		anime.Exists = bgmIdSet[id]
 		label := weekLabels[subject.ActivedAt.Weekday()]

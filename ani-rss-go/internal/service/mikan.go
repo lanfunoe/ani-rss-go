@@ -308,7 +308,9 @@ func mikanScrapePage(pageURL, host string, bangumiIdSet map[string]bool) ([]RssS
 			cover := ""
 			if span := li.Find("span").First(); span.Length() > 0 {
 				if src, ok := span.Attr("data-src"); ok {
-					cover = host + src
+					// 列表为 460 缩略图，改用详情页海报尺寸
+					src, _, _ = strings.Cut(src, "?")
+					cover = host + src + "?width=460&height=640&format=webp"
 				}
 			}
 			a := li.Find("a").First()
