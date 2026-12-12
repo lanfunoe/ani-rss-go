@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -105,8 +106,7 @@ func LoadAniList() error {
 		aniMu.Lock()
 		aniList = []*entity.Ani{}
 		aniMu.Unlock()
-		SyncAniList()
-		return nil
+		return SyncAniList()
 	}
 	if err != nil {
 		return err
@@ -159,20 +159,21 @@ func LoadAniList() error {
 }
 
 // SyncAniList 保存订阅
-func SyncAniList() {
+func SyncAniList() error {
 	saveMu.Lock()
 	defer saveMu.Unlock()
 	data, err := json.MarshalIndent(ANIList(), "", "  ")
 	if err != nil {
 		slog.Error("序列化订阅失败", "error", err)
-		return
+		return fmt.Errorf("保存订阅文件失败: %w", err)
 	}
 	file := AniFile()
 	if err := utils.WriteFileAtomic(file, data, 0o644); err != nil {
 		slog.Error("保存订阅失败", "file", file, "error", err)
-		return
+		return fmt.Errorf("保存订阅文件失败: %w", err)
 	}
 	slog.Debug("保存订阅成功", "file", file)
+	return nil
 }
 
 // CreateAni 新建订阅默认值

@@ -140,9 +140,9 @@ func registerAPI(api *gin.RouterGroup) {
 	api.POST("/getTgUpdates", handleGetTgUpdates)
 	api.POST("/getEmbyViews", handleGetEmbyViews)
 	api.POST("/embyWebHook", handleEmbyWebHook)
-	// MikanController
-	api.POST("/mikan", handleMikan)
-	api.POST("/mikanGroup", handleMikanGroup)
+	// RssSourceController
+	api.POST("/rssSource/list", handleRssSourceList)
+	api.POST("/rssSource/groups", handleRssSourceGroups)
 	// BgmController
 	api.POST("/searchBgm", handleSearchBgm)
 	api.POST("/getAniBySubjectId", handleGetAniBySubjectId)
@@ -164,11 +164,6 @@ func registerAPI(api *gin.RouterGroup) {
 	api.POST("/webui/getUpdate", handleWebUIGetUpdate)
 	api.POST("/webui/update", handleWebUIUpdate)
 	api.GET("/proxyImage", handleProxyImage)
-	// AniBTController + AnimeGardenController
-	api.POST("/aniBT", handleAniBT)
-	api.POST("/aniBTGroup", handleAniBTGroup)
-	api.POST("/animeGardenList", handleAnimeGardenList)
-	api.POST("/animeGardenGroup", handleAnimeGardenGroup)
 	// CollectionController
 	api.POST("/startCollection", handleStartCollection)
 	api.POST("/previewCollection", handlePreviewCollection)

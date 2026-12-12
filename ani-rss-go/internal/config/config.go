@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"math/big"
@@ -61,17 +62,17 @@ func Begin() *Tx {
 	return &Tx{Config: &next}
 }
 
-// Commit 格式化、发布并写盘，然后释放写锁
-func (tx *Tx) Commit() {
+// Commit 格式化、发布并写盘，然后释放写锁；写盘失败时内存配置已生效
+func (tx *Tx) Commit() error {
 	if tx.done {
-		return
+		return nil
 	}
 	tx.done = true
 	defer mu.Unlock()
 	format(tx.Config)
 	current.Store(tx.Config)
-	save(tx.Config)
 	syncHTTPProxy(tx.Config)
+	return save(tx.Config)
 }
 
 // Rollback 放弃修改并释放写锁，Commit 之后调用无效果
@@ -319,25 +320,28 @@ func Load() error {
 	_, hasJwtKey := raw["jwtKey"]
 	_, hasTokenId := raw["tokenId"]
 	if !hasJwtKey || !hasTokenId {
-		save(&next)
+		if err := save(&next); err != nil {
+			return err
+		}
 	}
 	syncHTTPProxy(&next)
 	return nil
 }
 
 // save 保存配置到磁盘（临时文件 + 原子替换）
-func save(c *entity.Config) {
+func save(c *entity.Config) error {
 	data, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		slog.Error("序列化配置失败", "error", err)
-		return
+		return fmt.Errorf("保存配置文件失败: %w", err)
 	}
 	file := ConfigFile()
 	if err := utils.WriteFileAtomic(file, data, 0o644); err != nil {
 		slog.Error("保存配置失败", "file", file, "error", err)
-		return
+		return fmt.Errorf("保存配置文件失败: %w", err)
 	}
 	slog.Debug("保存配置成功", "file", file)
+	return nil
 }
 
 // syncHTTPProxy 将配置同步到 HTTP 客户端

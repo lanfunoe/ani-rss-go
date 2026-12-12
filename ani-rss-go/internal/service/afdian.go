@@ -44,7 +44,9 @@ func VerifyNo(no string) (*entity.Result, error) {
 		tx.OutTradeNo = no
 		tx.ExpirationTime = new(time.Now().AddDate(999, 0, 0).UnixMilli())
 		tx.TryOut = new(false)
-		tx.Commit()
+		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
 	}
 	return &entity.Result{Code: out.Code, Message: out.Message, T: time.Now().UnixMilli()}, nil
 }

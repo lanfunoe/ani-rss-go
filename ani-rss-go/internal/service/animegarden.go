@@ -16,79 +16,50 @@ import (
 	"ani-rss-go/internal/utils"
 )
 
-const animeGardenHost = "https://api.animes.garden"
+const (
+	animeGardenHost    = "https://api.animes.garden"
+	animeGardenWebHost = "https://animes.garden"
+	animeGardenBgmHost = "https://bgm.animes.garden"
+)
 
-// AnimeGardenWeek AnimeGarden 星期分组
-type AnimeGardenWeek struct {
-	WeekLabel string               `json:"weekLabel"`
-	Subjects  []AnimeGardenSubject `json:"subjects"`
+type animeGardenSubject struct {
+	ID        entity.FlexString `json:"id"`
+	Name      string            `json:"name"`
+	ActivedAt entity.DateTime   `json:"activedAt"`
 }
 
-type AnimeGardenSubject struct {
-	ID         entity.FlexString `json:"id"`
-	Name       string            `json:"name"`
-	Keywords   []string          `json:"keywords"`
-	ActivedAt  entity.DateTime   `json:"activedAt"`
-	IsArchived entity.FlexString `json:"isArchived"`
-	WeekLabel  string            `json:"weekLabel"`
-	Exists     bool              `json:"exists"`
-	Score      float64           `json:"score"`
-	Cover      string            `json:"cover"`
+type animeGardenItem struct {
+	Title     string             `json:"title"`
+	Magnet    string             `json:"magnet"`
+	Size      int64              `json:"size"`
+	CreatedAt entity.DateTime    `json:"createdAt"`
+	Fansub    *animeGardenFansub `json:"fansub"`
 }
 
-type AnimeGardenGroup struct {
-	ID            string            `json:"id"`
-	Name          string            `json:"name"`
-	LastUpdatedAt entity.DateTime   `json:"lastUpdatedAt"`
-	Items         []AnimeGardenItem `json:"items"`
-	Rss           string            `json:"rss"`
-	BgmId         string            `json:"bgmId"`
-	GroupRegex    entity.GroupRegex `json:"groupRegex"`
-}
-
-type AnimeGardenItem struct {
-	ID         entity.FlexString     `json:"id"`
-	Provider   string                `json:"provider"`
-	ProviderId entity.FlexString     `json:"providerId"`
-	Title      string                `json:"title"`
-	Href       string                `json:"href"`
-	Type       string                `json:"type"`
-	Magnet     string                `json:"magnet"`
-	Size       int64                 `json:"size"`
-	FormatSize string                `json:"formatSize"`
-	CreatedAt  entity.DateTime       `json:"createdAt"`
-	FetchedAt  entity.DateTime       `json:"fetchedAt"`
-	SubjectId  entity.FlexString     `json:"subjectId"`
-	Publisher  *AnimeGardenPublisher `json:"publisher"`
-	Fansub     *AnimeGardenFansub    `json:"fansub"`
-}
-
-type AnimeGardenPublisher struct {
-	ID     entity.FlexString `json:"id"`
-	Name   string            `json:"name"`
-	Avatar string            `json:"avatar"`
-}
-
-type AnimeGardenFansub struct {
+type animeGardenFansub struct {
 	ID   entity.FlexString `json:"id"`
 	Name string            `json:"name"`
 }
 
-// AnimeGardenList 获取 AnimeGarden 番剧列表，指定 bgmUrl 时只返回该番剧
-func AnimeGardenList(bgmUrl string) ([]AnimeGardenWeek, error) {
+// animeGardenCatalog 获取 AnimeGarden 番剧目录，指定 bgmUrl 时只返回该番剧
+func animeGardenCatalog(bgmUrl string) (*RssSourceCatalog, error) {
+	catalog := &RssSourceCatalog{
+		Source:  string(RssSourceAnimeGarden),
+		RssType: "anime-garden",
+		Seasons: []RssSourceSeason{},
+		Weeks:   []RssSourceWeek{},
+	}
 	if bgmUrl != "" {
 		bgmId := entity.SubjectIdFromUrl(bgmUrl)
 		info := bgmInfoBySubjectId(bgmId, false)
 		if info == nil {
 			return nil, errors.New("获取 bgmInfo 失败!")
 		}
-		subject := AnimeGardenSubject{
-			ID:     entity.FlexString(bgmId),
-			Name:   GetFinalName(info),
-			Cover:  info.Image("small"),
-			Exists: true,
-		}
-		return []AnimeGardenWeek{{WeekLabel: "搜索", Subjects: []AnimeGardenSubject{subject}}}, nil
+		anime := animeGardenAnime(bgmId, GetFinalName(info), info.Image("small"))
+		anime.Exists = true
+		catalog.Weeks = append(catalog.Weeks, RssSourceWeek{WeekLabel: "搜索", Items: []RssSourceAnime{anime}})
+		catalog.TotalItem = 1
+		return catalog, nil
 	}
 
 	var scores map[string]float64
@@ -96,7 +67,7 @@ func AnimeGardenList(bgmUrl string) ([]AnimeGardenWeek, error) {
 	wg.Go(func() { scores = donateScore("bgm") })
 
 	out := struct {
-		Subjects []AnimeGardenSubject `json:"subjects"`
+		Subjects []animeGardenSubject `json:"subjects"`
 	}{}
 	err := animeGardenGet("/subjects", &out)
 	wg.Wait()
@@ -105,67 +76,93 @@ func AnimeGardenList(bgmUrl string) ([]AnimeGardenWeek, error) {
 	}
 
 	bgmIdSet := subscribedBgmIds()
-	weekMap := map[string][]AnimeGardenSubject{}
-	slices.SortStableFunc(out.Subjects, func(a, b AnimeGardenSubject) int {
-		return cmp.Compare(scores[string(b.ID)], scores[string(a.ID)])
-	})
+	weekMap := map[string][]RssSourceAnime{}
 	for _, subject := range out.Subjects {
 		id := string(subject.ID)
-		subject.Score = scores[id]
-		subject.Cover = "https://bgm.animes.garden/bangumi/subject/" + id + "/poster.jpeg?quality=small"
-		subject.Exists = bgmIdSet[id]
-		subject.WeekLabel = weekLabels[subject.ActivedAt.Weekday()]
-		weekMap[subject.WeekLabel] = append(weekMap[subject.WeekLabel], subject)
+		anime := animeGardenAnime(id, subject.Name, animeGardenBgmHost+"/bangumi/subject/"+id+"/poster.jpeg?quality=small")
+		anime.Score = scores[id]
+		anime.Exists = bgmIdSet[id]
+		label := weekLabels[subject.ActivedAt.Weekday()]
+		weekMap[label] = append(weekMap[label], anime)
 	}
 
-	weekList := []AnimeGardenWeek{}
 	for _, label := range weekLabels {
-		if subjects, exists := weekMap[label]; exists {
-			weekList = append(weekList, AnimeGardenWeek{WeekLabel: label, Subjects: subjects})
+		animes, exists := weekMap[label]
+		if !exists {
+			continue
 		}
+		slices.SortStableFunc(animes, func(a, b RssSourceAnime) int {
+			return cmp.Compare(b.Score, a.Score)
+		})
+		catalog.Weeks = append(catalog.Weeks, RssSourceWeek{WeekLabel: label, Items: animes})
 	}
-	slices.SortStableFunc(weekList, func(a, b AnimeGardenWeek) int {
+	slices.SortStableFunc(catalog.Weeks, func(a, b RssSourceWeek) int {
 		return cmp.Compare(weekOrder(a.WeekLabel), weekOrder(b.WeekLabel))
 	})
-	return weekList, nil
+	catalog.TotalItem = countAnime(catalog.Weeks)
+	return catalog, nil
 }
 
-// AnimeGardenGroups 获取番剧的字幕组列表，按最近更新排序
-func AnimeGardenGroups(bgmId string) ([]AnimeGardenGroup, error) {
+func animeGardenAnime(bgmId, title, cover string) RssSourceAnime {
+	animeURL := ""
+	if bgmId != "" {
+		animeURL = animeGardenWebHost + "/subject/" + bgmId
+	}
+	return RssSourceAnime{
+		ID:     bgmId,
+		BgmId:  bgmId,
+		BgmUrl: bgmSubjectURL(bgmId),
+		URL:    animeURL,
+		Title:  title,
+		Cover:  cover,
+	}
+}
+
+// animeGardenGroups 获取番剧的字幕组列表，按最近更新排序
+func animeGardenGroups(bgmId string) ([]RssSourceGroup, error) {
 	params := url.Values{}
 	params.Set("subject", bgmId)
 	params.Set("pageSize", "200")
 	params.Set("duplicate", "false")
 	out := struct {
-		Resources []AnimeGardenItem `json:"resources"`
+		Resources []animeGardenItem `json:"resources"`
 	}{}
 	if err := animeGardenGet("/resources?"+params.Encode(), &out); err != nil {
 		return nil, err
 	}
 
-	groupItems := map[string][]AnimeGardenItem{}
-	groups := []AnimeGardenGroup{}
+	// 按字幕组聚合资源，排序与更新时间取最新资源
+	groupItems := map[string][]RssSourceItem{}
+	groups := []RssSourceGroup{}
 	for _, item := range out.Resources {
 		if item.Fansub == nil {
 			continue
 		}
-		item.FormatSize = utils.FormatSize(item.Size, true)
 		id := string(item.Fansub.ID)
-		groupItems[id] = append(groupItems[id], item)
-		groups = append(groups, AnimeGardenGroup{
+		groupItems[id] = append(groupItems[id], RssSourceItem{
+			Title:       item.Title,
+			Magnet:      item.Magnet,
+			Size:        item.Size,
+			FormatSize:  utils.FormatSize(item.Size, true),
+			PublishedAt: item.CreatedAt,
+		})
+		rss := fmt.Sprintf("%s/feed.xml?subject=%s&fansub=%s", animeGardenHost, bgmId, strings.ReplaceAll(item.Fansub.Name, "&", "%26"))
+		groups = append(groups, RssSourceGroup{
 			ID:            id,
 			Name:          item.Fansub.Name,
-			LastUpdatedAt: item.CreatedAt,
-			Rss:           fmt.Sprintf("%s/feed.xml?subject=%s&fansub=%s", animeGardenHost, bgmId, strings.ReplaceAll(item.Fansub.Name, "&", "%26")),
+			Rss:           rss,
 			BgmId:         bgmId,
+			BgmUrl:        bgmSubjectURL(bgmId),
+			AnimeKey:      cmp.Or(bgmId, rss),
+			LastUpdatedAt: item.CreatedAt,
 		})
 	}
-	slices.SortStableFunc(groups, func(a, b AnimeGardenGroup) int {
+	slices.SortStableFunc(groups, func(a, b RssSourceGroup) int {
 		return b.LastUpdatedAt.Compare(a.LastUpdatedAt.Time)
 	})
 
 	seen := map[string]bool{}
-	list := []AnimeGardenGroup{}
+	list := []RssSourceGroup{}
 	for _, group := range groups {
 		if seen[group.ID] {
 			continue

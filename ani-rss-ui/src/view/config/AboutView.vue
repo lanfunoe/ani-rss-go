@@ -266,7 +266,7 @@
 </template>
 
 <script setup>
-import {computed, onMounted, ref} from "vue";
+import {computed, onActivated, onMounted, ref, watch} from "vue";
 import {ElMessage, ElMessageBox} from "element-plus";
 import {Check, InfoFilled, Top} from "@element-plus/icons-vue";
 import {Book, Github, Telegram} from "@vicons/fa";
@@ -279,6 +279,8 @@ import 'markdown-it-github-alerts/styles/github-base.css'
 
 import {authorization} from "@/js/global.js";
 import * as http from "@/js/http.js";
+
+const props = defineProps(['config', 'active'])
 
 const md = markdownit({
   html: true,
@@ -347,6 +349,9 @@ const jvmInfo = ref(null)
 const jvmLoading = ref(false)
 
 const loadJvmInfo = () => {
+  if (jvmLoading.value) {
+    return
+  }
   jvmLoading.value = true
   http.runtime()
       .then(res => {
@@ -468,6 +473,18 @@ onMounted(() => {
   loadJvmInfo()
 })
 
+watch(() => props.active, (active) => {
+  if (active) {
+    loadJvmInfo()
+  }
+})
+
+onActivated(() => {
+  if (props.active) {
+    loadJvmInfo()
+  }
+})
+
 const confirmStop = (status) => {
   const isRestart = status === 0
   ElMessageBox.confirm(
@@ -509,7 +526,6 @@ const logout = () => {
 const openUrl = (url) => window.open(url, '_blank', 'noopener,noreferrer')
 
 const dialogVisible = ref(false)
-const props = defineProps(['config'])
 </script>
 
 <style scoped>

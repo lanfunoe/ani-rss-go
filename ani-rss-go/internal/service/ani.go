@@ -148,7 +148,9 @@ func AddAni(ani *entity.Ani, override bool) error {
 	}
 
 	store.AddAni(ani)
-	store.SyncAniList()
+	if err := store.SyncAniList(); err != nil {
+		return err
+	}
 
 	if ani.GetEnable() {
 		go func() {
@@ -245,7 +247,9 @@ func SetAni(ani *entity.Ani, move bool) error {
 		}
 		utils.ClearDir(oldDir)
 	}
-	store.SyncAniList()
+	if err := store.SyncAniList(); err != nil {
+		return err
+	}
 	slog.Info("修改订阅", "title", ani.Title, "url", ani.URL, "id", ani.ID)
 	return nil
 }
@@ -265,7 +269,9 @@ func DeleteAni(ids []string, deleteFiles bool) error {
 		return errors.New("订阅不存在")
 	}
 	store.RemoveAni(anis...)
-	store.SyncAniList()
+	if err := store.SyncAniList(); err != nil {
+		return err
+	}
 
 	go func() {
 		defer func() {
@@ -405,8 +411,7 @@ func BatchEnable(value bool, ids []string) error {
 			tx.Commit()
 		}
 	}
-	store.SyncAniList()
-	return nil
+	return store.SyncAniList()
 }
 
 // PreviewAni 预览订阅资源
@@ -487,6 +492,5 @@ func ImportAni(aniList []*entity.Ani, conflict string) error {
 			tx.Commit()
 		}
 	}
-	store.SyncAniList()
-	return nil
+	return store.SyncAniList()
 }

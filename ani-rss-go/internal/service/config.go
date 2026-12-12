@@ -96,7 +96,9 @@ func SetConfig(body map[string]json.RawMessage) (bool, error) {
 	}
 	// 时间间隔发生改变时重启任务
 	restart := utils.Deref(tx.RssSleepMinutes) != oldRssSleep || utils.Deref(tx.RenameSleepSeconds) != oldRenameSleep
-	tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
 	return restart, nil
 }
 

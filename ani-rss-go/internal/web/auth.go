@@ -217,10 +217,14 @@ func publicAccessForbidden(r *http.Request) bool {
 	return !isInnerIP(clientIP(r))
 }
 
-// isInnerIP 是否为 IPv4 内网或本机地址，IPv6 视为公网
+// isInnerIP 是否为内网或本机地址，IPv6 含回环、链路本地与唯一本地地址
 func isInnerIP(ip string) bool {
-	addr := net.ParseIP(ip).To4()
-	return addr != nil && (addr.IsPrivate() || addr.IsLoopback())
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return false
+	}
+	addr = addr.Unmap()
+	return addr.IsPrivate() || addr.IsLoopback() || (addr.Is6() && addr.IsLinkLocalUnicast())
 }
 
 // ipWhitelisted 请求来源 IP 是否在白名单中
@@ -303,9 +307,9 @@ func limitLoginAttempts(ip string, isAdd bool) error {
 	count := counter.Load()
 	if isAdd {
 		count = counter.Add(1)
+		// 仅失败时重新计时，避免正常访问延长封禁
+		utils.Cache.Set(key, counter, 24*time.Hour)
 	}
-	// 失败时 时间将重新计时
-	utils.Cache.Set(key, counter, 24*time.Hour)
 	if count < 30 {
 		return nil
 	}

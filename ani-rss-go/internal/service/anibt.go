@@ -15,144 +15,156 @@ import (
 
 const aniBTHost = "https://anibt.net"
 
-// AniBTQuery AniBT 查询参数
-type AniBTQuery struct {
-	Season string `json:"season"`
-	BgmUrl string `json:"bgmUrl"`
-	Title  string `json:"title"`
-}
-
-// AniBT AniBT 季度番剧列表
-type AniBT struct {
+type aniBTSeasons struct {
 	CurrentSeason    string           `json:"currentSeason"`
 	RequestedSeason  string           `json:"requestedSeason"`
 	AvailableSeasons []string         `json:"availableSeasons"`
-	ByWeekday        []AniBTByWeekday `json:"byWeekday"`
+	ByWeekday        []aniBTByWeekday `json:"byWeekday"`
 }
 
-type AniBTByWeekday struct {
-	Animes       []AniBTAnime `json:"animes"`
-	Weekday      int          `json:"weekday"`
+type aniBTByWeekday struct {
+	Animes       []aniBTAnime `json:"animes"`
 	WeekdayLabel string       `json:"weekdayLabel"`
 }
 
-type AniBTAnime struct {
-	AnimeId         string            `json:"animeId"`
+type aniBTAnime struct {
 	BgmId           entity.FlexString `json:"bgmId"`
 	Cover           string            `json:"cover"`
 	Rating          float64           `json:"rating"`
-	Title           AniBTTitle        `json:"title"`
-	Format          string            `json:"format"`
-	Exists          bool              `json:"exists"`
+	Title           aniBTTitle        `json:"title"`
 	RssReleaseCount int               `json:"rssReleaseCount"`
 }
 
-type AniBTTitle struct {
-	Chinese            string `json:"chinese"`
-	ChineseTraditional string `json:"chineseTraditional"`
-	English            string `json:"english"`
-	Primary            string `json:"primary"`
-	Romaji             string `json:"romaji"`
+type aniBTTitle struct {
+	Chinese string `json:"chinese"`
+	Primary string `json:"primary"`
+	Romaji  string `json:"romaji"`
 }
 
-type AniBTGroup struct {
-	BgmId         string            `json:"bgmId"`
-	GroupId       string            `json:"groupId"`
-	Slug          string            `json:"slug"`
-	Name          string            `json:"name"`
-	Status        string            `json:"status"`
-	LastUpdatedAt int64             `json:"lastUpdatedAt"`
-	Items         []AniBTItem       `json:"items"`
-	Rss           string            `json:"rss"`
-	GroupRegex    entity.GroupRegex `json:"groupRegex"`
+type aniBTGroup struct {
+	GroupId       string      `json:"groupId"`
+	Slug          string      `json:"slug"`
+	Name          string      `json:"name"`
+	LastUpdatedAt int64       `json:"lastUpdatedAt"`
+	Items         []aniBTItem `json:"items"`
 }
 
-type AniBTItem struct {
-	EpisodeKey  string   `json:"episodeKey"`
-	Language    []string `json:"language"`
-	Magnet      string   `json:"magnet"`
-	PublishedAt int64    `json:"publishedAt"`
-	ReleaseId   string   `json:"releaseId"`
-	Resolution  string   `json:"resolution"`
-	Subtitle    string   `json:"subtitle"`
-	Title       string   `json:"title"`
-	Size        int64    `json:"size"`
-	FormatSize  string   `json:"formatSize"`
+type aniBTItem struct {
+	Magnet      string `json:"magnet"`
+	PublishedAt int64  `json:"publishedAt"`
+	Title       string `json:"title"`
+	Size        int64  `json:"size"`
 }
 
-// AniBTList 获取 AniBT 番剧列表，按评分排序并标记已订阅
-func AniBTList(query *AniBTQuery) (*AniBT, error) {
+// aniBTCatalog 获取 AniBT 番剧目录，按评分排序并标记已订阅
+func aniBTCatalog(query *RssSourceQuery) (*RssSourceCatalog, error) {
 	season, bgmId := query.Season, ""
 	if query.BgmUrl != "" {
 		bgmId = entity.SubjectIdFromUrl(query.BgmUrl)
 	}
-	if query.Title != "" {
+	if query.Text != "" {
 		season, bgmId = "", ""
 	}
 	params := url.Values{}
 	params.Set("season", season)
 	params.Set("bgmId", bgmId)
-	params.Set("query", query.Title)
+	params.Set("query", query.Text)
 
 	out := struct {
-		Data AniBT `json:"data"`
+		Data aniBTSeasons `json:"data"`
 	}{}
 	if err := aniBTGet("/api/seasons/anime?"+params.Encode(), &out); err != nil {
 		return nil, err
 	}
-	aniBT := out.Data
+	data := out.Data
+
+	currentSeason := cmp.Or(data.RequestedSeason, data.CurrentSeason)
+	seasons := make([]RssSourceSeason, 0, len(data.AvailableSeasons))
+	for _, s := range data.AvailableSeasons {
+		seasons = append(seasons, RssSourceSeason{Value: s, Label: s, Selected: s == currentSeason})
+	}
 
 	bgmIdSet := subscribedBgmIds()
-	weekdays := make([]AniBTByWeekday, 0, len(aniBT.ByWeekday))
-	for _, weekday := range aniBT.ByWeekday {
-		animes := make([]AniBTAnime, 0, len(weekday.Animes))
+	weeks := make([]RssSourceWeek, 0, len(data.ByWeekday))
+	for _, weekday := range data.ByWeekday {
+		animes := make([]RssSourceAnime, 0, len(weekday.Animes))
 		for _, anime := range weekday.Animes {
-			if query.Title == "" && anime.RssReleaseCount <= 0 {
+			if query.Text == "" && anime.RssReleaseCount <= 0 {
 				continue
 			}
-			anime.Exists = bgmIdSet[string(anime.BgmId)]
-			animes = append(animes, anime)
+			id := string(anime.BgmId)
+			animeURL := ""
+			if id != "" {
+				animeURL = aniBTHost + "/anime/" + id
+			}
+			animes = append(animes, RssSourceAnime{
+				ID:     id,
+				BgmId:  id,
+				BgmUrl: bgmSubjectURL(id),
+				URL:    animeURL,
+				Title:  cmp.Or(anime.Title.Primary, anime.Title.Chinese, anime.Title.Romaji),
+				Cover:  anime.Cover,
+				Score:  anime.Rating,
+				Exists: bgmIdSet[id],
+			})
 		}
 		if len(animes) == 0 {
 			continue
 		}
-		slices.SortStableFunc(animes, func(a, b AniBTAnime) int {
-			return cmp.Compare(b.Rating, a.Rating)
+		slices.SortStableFunc(animes, func(a, b RssSourceAnime) int {
+			return cmp.Compare(b.Score, a.Score)
 		})
-		weekday.Animes = animes
-		weekdays = append(weekdays, weekday)
+		weeks = append(weeks, RssSourceWeek{WeekLabel: weekday.WeekdayLabel, Items: animes})
 	}
-	slices.SortStableFunc(weekdays, func(a, b AniBTByWeekday) int {
-		return cmp.Compare(weekOrder(a.WeekdayLabel), weekOrder(b.WeekdayLabel))
+	slices.SortStableFunc(weeks, func(a, b RssSourceWeek) int {
+		return cmp.Compare(weekOrder(a.WeekLabel), weekOrder(b.WeekLabel))
 	})
-	aniBT.ByWeekday = weekdays
-	return &aniBT, nil
+	return &RssSourceCatalog{
+		Source:        string(RssSourceAniBT),
+		RssType:       "ani-bt",
+		CurrentSeason: currentSeason,
+		Seasons:       seasons,
+		Weeks:         weeks,
+		TotalItem:     countAnime(weeks),
+	}, nil
 }
 
-// AniBTGroups 获取番剧的字幕组列表
-func AniBTGroups(bgmId string) ([]AniBTGroup, error) {
+// aniBTGroups 获取番剧的字幕组列表
+func aniBTGroups(bgmId string) ([]RssSourceGroup, error) {
 	out := struct {
 		Data struct {
-			Groups []AniBTGroup `json:"groups"`
+			Groups []aniBTGroup `json:"groups"`
 		} `json:"data"`
 	}{}
 	if err := aniBTGet("/api/anime/groups?bgmId="+url.QueryEscape(bgmId), &out); err != nil {
 		return nil, err
 	}
-	groups := out.Data.Groups
-	for i := range groups {
-		group := &groups[i]
-		group.Rss = fmt.Sprintf("%s/rss/anime.xml?bgmId=%s&groupSlug=%s", aniBTHost, bgmId, group.Slug)
+	groups := make([]RssSourceGroup, 0, len(out.Data.Groups))
+	for _, group := range out.Data.Groups {
+		rss := fmt.Sprintf("%s/rss/anime.xml?bgmId=%s&groupSlug=%s", aniBTHost, bgmId, group.Slug)
+		items := make([]RssSourceItem, 0, len(group.Items))
 		titles := make([]string, 0, len(group.Items))
-		for j := range group.Items {
-			group.Items[j].FormatSize = utils.FormatSize(group.Items[j].Size, true)
-			titles = append(titles, group.Items[j].Title)
+		for _, item := range group.Items {
+			items = append(items, RssSourceItem{
+				Title:       item.Title,
+				Magnet:      item.Magnet,
+				Size:        item.Size,
+				FormatSize:  utils.FormatSize(item.Size, true),
+				PublishedAt: epochTime(item.PublishedAt),
+			})
+			titles = append(titles, item.Title)
 		}
-		group.BgmId = bgmId
-		group.GroupRegex = toGroupRegex(titles)
-	}
-	if groups == nil {
-		groups = []AniBTGroup{}
+		groups = append(groups, RssSourceGroup{
+			ID:            group.GroupId,
+			Name:          group.Name,
+			Rss:           rss,
+			BgmId:         bgmId,
+			BgmUrl:        bgmSubjectURL(bgmId),
+			AnimeKey:      cmp.Or(bgmId, rss),
+			LastUpdatedAt: epochTime(group.LastUpdatedAt),
+			Items:         items,
+			GroupRegex:    toGroupRegex(titles),
+		})
 	}
 	return groups, nil
 }

@@ -719,8 +719,7 @@ func bgmOAuthToken(params map[string]string) error {
 	tx := config.Begin()
 	tx.BgmToken = out.AccessToken
 	tx.BgmRefreshToken = out.RefreshToken
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
 
 // BgmSubjectIdByName 按名称搜索季数一致的条目，优先名称完全一致

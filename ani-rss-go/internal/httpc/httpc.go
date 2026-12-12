@@ -192,6 +192,7 @@ func (r *Request) Do() (*Response, error) {
 		return nil, err
 	}
 	target.RawPath = path
+	target.RawQuery = escapeRawQuery(target.RawQuery)
 	if len(r.Query) > 0 {
 		if target.RawQuery != "" {
 			target.RawQuery += "&"
@@ -244,6 +245,20 @@ func (r *Request) Do() (*Response, error) {
 		return nil, err
 	}
 	return &Response{Response: resp}, nil
+}
+
+// escapeRawQuery 转义查询串中的非法字符（中文、空格等），保留已有转义与分隔符
+func escapeRawQuery(q string) string {
+	var b strings.Builder
+	for i := range len(q) {
+		c := q[i]
+		if c <= ' ' || c >= 0x7f || strings.IndexByte("\"<>\\^`{|}", c) >= 0 {
+			fmt.Fprintf(&b, "%%%02X", c)
+			continue
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
 }
 
 // writeMultipart 写入 multipart 表单（文件字段与普通字段），返回 Content-Type

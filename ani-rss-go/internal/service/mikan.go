@@ -9,9 +9,9 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/PuerkitoBio/goquery"
 
@@ -27,19 +27,17 @@ func MikanHost() string {
 	return cmp.Or(strings.TrimRight(config.Get().MikanHost, "/"), "https://mikanani.me")
 }
 
-// MikanGroupDetail 字幕组信息（含 groupRegex）
-type MikanGroupDetail struct {
-	Label      string             `json:"label"`
-	SubgroupId string             `json:"subgroupId"`
-	Rss        string             `json:"rss"`
-	BgmUrl     string             `json:"bgmUrl"`
-	UpdateDay  string             `json:"updateDay"`
-	Items      []entity.MikanItem `json:"items"`
-	GroupRegex entity.GroupRegex  `json:"groupRegex"`
+// mikanInfo Mikan 番剧页面信息
+type mikanInfo struct {
+	URL    string
+	Cover  string
+	Title  string
+	BgmUrl string
+	Groups []RssSourceGroup
 }
 
-// MikanGetInfo 解析 Mikan Bangumi 页面
-func MikanGetInfo(bangumiId string) *entity.MikanInfo {
+// mikanGetInfo 解析 Mikan Bangumi 页面
+func mikanGetInfo(bangumiId string) *mikanInfo {
 	host := MikanHost()
 	pageURL := host + "/Home/Bangumi/" + bangumiId
 	resp, err := httpc.Get(pageURL).Do()
@@ -58,7 +56,7 @@ func MikanGetInfo(bangumiId string) *entity.MikanInfo {
 		return nil
 	}
 
-	info := &entity.MikanInfo{URL: pageURL}
+	info := &mikanInfo{URL: pageURL}
 	if cover := doc.Find(".content > img").First(); cover.Length() > 0 {
 		src, _ := cover.Attr("src")
 		info.Cover = host + src
@@ -66,33 +64,22 @@ func MikanGetInfo(bangumiId string) *entity.MikanInfo {
 	if title := doc.Find(".bangumi-title").First(); title.Length() > 0 {
 		info.Title = strings.TrimSpace(title.Text())
 	}
-
-	groups, bgmUrl := parseMikanGroups(doc, host)
-	info.BgmUrl = bgmUrl
-	for _, g := range groups {
-		info.Groups = append(info.Groups, entity.MikanGroup{
-			Label:      g.Label,
-			SubgroupId: g.SubgroupId,
-			Rss:        g.Rss,
-			UpdateDay:  g.UpdateDay,
-			Items:      g.Items,
-		})
-	}
+	info.Groups, info.BgmUrl = parseMikanGroups(doc, host)
 	return info
 }
 
-// MikanGroupList 解析指定 Mikan 页面的字幕组列表
-func MikanGroupList(pageURL string) []MikanGroupDetail {
+// mikanGroups 解析指定 Mikan 页面的字幕组列表
+func mikanGroups(pageURL string) []RssSourceGroup {
 	resp, err := httpc.Get(pageURL).Do()
 	if err != nil {
 		slog.Error("获取 Mikan 页面失败", "error", err)
-		return nil
+		return []RssSourceGroup{}
 	}
 	defer resp.Body.Close()
 	doc, err := goquery.NewDocumentFromReader(resp.Body)
 	if err != nil {
 		slog.Error("解析 Mikan 页面失败", "error", err)
-		return nil
+		return []RssSourceGroup{}
 	}
 	groups, _ := parseMikanGroups(doc, MikanHost())
 	for i := range groups {
@@ -105,8 +92,8 @@ func MikanGroupList(pageURL string) []MikanGroupDetail {
 	return groups
 }
 
-// parseMikanGroups 解析页面中的字幕组行（.leftbar-item），返回 bgm 链接与字幕组列表
-func parseMikanGroups(doc *goquery.Document, host string) ([]MikanGroupDetail, string) {
+// parseMikanGroups 解析页面中的字幕组行（.leftbar-item），返回字幕组列表与 bgm 链接
+func parseMikanGroups(doc *goquery.Document, host string) ([]RssSourceGroup, string) {
 	bgmUrl := ""
 	doc.Find(".bangumi-info").Each(func(i int, s *goquery.Selection) {
 		if strings.Contains(s.Text(), "Bangumi番组计划链接") {
@@ -116,8 +103,9 @@ func parseMikanGroups(doc *goquery.Document, host string) ([]MikanGroupDetail, s
 			}
 		}
 	})
+	bgmId := entity.SubjectIdFromUrl(bgmUrl)
 
-	var groups []MikanGroupDetail
+	groups := []RssSourceGroup{}
 	doc.Find(".leftbar-item").Each(func(i int, sg *goquery.Selection) {
 		a := sg.Find("a.subgroup-name").First()
 		if a.Length() == 0 {
@@ -129,10 +117,9 @@ func parseMikanGroups(doc *goquery.Document, host string) ([]MikanGroupDetail, s
 		if anchor == "" {
 			return
 		}
-		label := strings.TrimSpace(a.Text())
-		subgroupId := strings.TrimPrefix(anchor, "#")
 		rssHref := ""
-		var items []entity.MikanItem
+		groupItems := []RssSourceItem{}
+		var lastUpdatedAt entity.DateTime
 		if target := doc.Find(anchor).First(); target.Length() > 0 {
 			if rss := target.Find(".mikan-rss").First(); rss.Length() > 0 {
 				rssHref, _ = rss.Attr("href")
@@ -144,36 +131,48 @@ func parseMikanGroups(doc *goquery.Document, host string) ([]MikanGroupDetail, s
 				if as.Length() < 3 {
 					return
 				}
-				title := ownTextOf(as.Eq(0))
 				magnet, _ := as.Eq(1).Attr("data-clipboard-text")
 				torrent, _ := as.Eq(2).Attr("href")
-				tds := tr.Find("td")
-				formatSize := ""
-				dateStr := ""
-				if tds.Length() >= 4 {
-					formatSize = strings.TrimSpace(tds.Eq(2).Text())
-					dateStr = strings.TrimSpace(tds.Eq(3).Text())
+				item := RssSourceItem{
+					Title:   ownTextOf(as.Eq(0)),
+					Magnet:  magnet,
+					Torrent: host + torrent,
 				}
-				items = append(items, entity.MikanItem{
-					Title:      title,
-					Magnet:     magnet,
-					FormatSize: formatSize,
-					CreatedAt:  dateStr,
-					Torrent:    host + torrent,
-				})
+				if tds := tr.Find("td"); tds.Length() >= 4 {
+					item.FormatSize = strings.TrimSpace(tds.Eq(2).Text())
+					item.PublishedAt = parseMikanDate(strings.TrimSpace(tds.Eq(3).Text()))
+				}
+				if item.PublishedAt.After(lastUpdatedAt.Time) {
+					lastUpdatedAt = item.PublishedAt
+				}
+				groupItems = append(groupItems, item)
 			})
 		}
 
-		groups = append(groups, MikanGroupDetail{
-			Label:      label,
-			SubgroupId: subgroupId,
-			Rss:        MikanHost() + rssHref,
-			BgmUrl:     bgmUrl,
-			UpdateDay:  strings.TrimSpace(sg.Find(".date").Text()),
-			Items:      items,
+		rss := host + rssHref
+		groups = append(groups, RssSourceGroup{
+			ID:            strings.TrimPrefix(anchor, "#"),
+			Name:          strings.TrimSpace(a.Text()),
+			Rss:           rss,
+			BgmId:         bgmId,
+			BgmUrl:        bgmUrl,
+			AnimeKey:      cmp.Or(items.RssParam(rss, "bangumiId"), bgmId, rss),
+			UpdateDay:     strings.TrimSpace(sg.Find(".date").Text()),
+			LastUpdatedAt: lastUpdatedAt,
+			Items:         groupItems,
 		})
 	})
 	return groups, bgmUrl
+}
+
+// parseMikanDate 解析资源发布时间，如 2026/04/06 19:21，失败返回零值
+func parseMikanDate(s string) entity.DateTime {
+	for _, layout := range []string{"2006/01/02 15:04", "2006/01/02 15:04:05", "2006-01-02 15:04", "2006/01/02"} {
+		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
+			return entity.DateTime{Time: t}
+		}
+	}
+	return entity.DateTime{}
 }
 
 // ownTextOf 获取选中元素的直属文本（不含子元素）
@@ -183,69 +182,65 @@ func ownTextOf(s *goquery.Selection) string {
 	return strings.TrimSpace(clone.Text())
 }
 
-// MikanSeason 季度筛选
-type MikanSeason struct {
-	Year        int    `json:"year"`
-	Season      string `json:"season"`
-	SeasonLabel string `json:"seasonLabel"`
-	Select      *bool  `json:"select"`
-}
-
-type mikanSearchItem struct {
-	BgmId  string  `json:"bgmId"`
-	Cover  string  `json:"cover"`
-	Title  string  `json:"title"`
-	URL    string  `json:"url"`
-	Exists bool    `json:"exists"`
-	Score  float64 `json:"score"`
-}
-
-type mikanSearchWeek struct {
-	WeekLabel string            `json:"weekLabel"`
-	Items     []mikanSearchItem `json:"items"`
-}
-
-type mikanSearchResult struct {
-	Seasons   []MikanSeason     `json:"seasons"`
-	Weeks     []mikanSearchWeek `json:"weeks"`
-	TotalItem int               `json:"totalItem"`
-}
-
 var mikanIdTailReg = regexp.MustCompile(`\d+(/)?$`)
 
 var mikanIdSearchReg = regexp.MustCompile(`^id: (\d+)$`)
 
-// MikanSearch 搜索 mikan 番剧列表，并用捐赠缓存补充评分与 BGM ID
-func MikanSearch(text string, season *MikanSeason) any {
+// mikanCatalog 获取 Mikan 番剧目录，并用捐赠缓存补充评分与 BGM ID
+func mikanCatalog(query *RssSourceQuery) *RssSourceCatalog {
 	var mikanBgmMap map[string]mikanBgm
 	var wg sync.WaitGroup
 	wg.Go(func() { mikanBgmMap = donateMikanBgm() })
-	result := mikanSearch(text, season)
+	seasons, weeks := mikanSearch(query.Text, query.Season)
 	wg.Wait()
 
 	bgmIdSet := subscribedBgmIds()
-	for _, week := range result.Weeks {
+	for _, week := range weeks {
 		for i := range week.Items {
 			item := &week.Items[i]
-			mb, exists := mikanBgmMap[mikanIdTailReg.FindString(item.URL)]
-			if !exists {
-				continue
+			if mb, exists := mikanBgmMap[mikanIdTailReg.FindString(item.URL)]; exists {
+				item.Score = mb.Score
+				item.BgmId = mb.BgmId
+				item.Exists = item.Exists || bgmIdSet[mb.BgmId]
 			}
-			item.Score = mb.Score
-			item.BgmId = mb.BgmId
-			if bgmIdSet[mb.BgmId] {
-				item.Exists = true
-			}
+			item.BgmUrl = cmp.Or(item.BgmUrl, bgmSubjectURL(item.BgmId))
 		}
-		slices.SortStableFunc(week.Items, func(a, b mikanSearchItem) int {
+		slices.SortStableFunc(week.Items, func(a, b RssSourceAnime) int {
 			return cmp.Compare(b.Score, a.Score)
 		})
 	}
-	return result
+
+	currentSeason := ""
+	if i := slices.IndexFunc(seasons, func(s RssSourceSeason) bool { return s.Selected }); i >= 0 {
+		currentSeason = seasons[i].Value
+	}
+	return &RssSourceCatalog{
+		Source:        string(RssSourceMikan),
+		RssType:       "mikan",
+		CurrentSeason: currentSeason,
+		Seasons:       seasons,
+		Weeks:         weeks,
+		TotalItem:     countAnime(weeks),
+	}
 }
 
-// mikanSearch 解析 mikan 搜索或季度浏览结果
-func mikanSearch(text string, season *MikanSeason) mikanSearchResult {
+// mikanSearch 解析 mikan 搜索或季度浏览结果，season 形如 "2026 春"
+func mikanSearch(text, season string) ([]RssSourceSeason, []RssSourceWeek) {
+	// 指定 mikan id
+	if m := mikanIdSearchReg.FindStringSubmatch(text); len(m) > 1 {
+		animes := []RssSourceAnime{}
+		if info := mikanGetInfo(m[1]); info != nil {
+			animes = append(animes, RssSourceAnime{
+				ID:     info.URL,
+				URL:    info.URL,
+				BgmUrl: info.BgmUrl,
+				Cover:  info.Cover,
+				Title:  info.Title,
+			})
+		}
+		return []RssSourceSeason{}, []RssSourceWeek{{WeekLabel: "Search", Items: animes}}
+	}
+
 	bangumiIdSet := map[string]bool{}
 	for _, ani := range store.ANIList() {
 		if id := items.RssParam(ani.URL, "bangumiId"); id != "" {
@@ -253,45 +248,21 @@ func mikanSearch(text string, season *MikanSeason) mikanSearchResult {
 		}
 	}
 
-	seasons := []MikanSeason{}
-	weeks := []mikanSearchWeek{}
-
-	// 指定 mikan id
-	if m := mikanIdSearchReg.FindStringSubmatch(text); len(m) > 1 {
-		info := MikanGetInfo(m[1])
-		items := []mikanSearchItem{}
-		if info != nil {
-			items = append(items, mikanSearchItem{
-				Cover: info.Cover,
-				Title: info.Title,
-				URL:   info.URL,
-			})
-		}
-		weeks = append(weeks, mikanSearchWeek{WeekLabel: "Search", Items: items})
-		return mikanSearchResult{Seasons: seasons, Weeks: weeks, TotalItem: len(items)}
-	}
-
 	// 无关键字且未指定季度时抓取首页（当前季度）
 	host := MikanHost()
 	pageURL := host
 	if strings.TrimSpace(text) != "" {
 		pageURL = host + "/Home/Search?searchstr=" + url.QueryEscape(text)
-	} else if season != nil && season.Year != 0 && season.Season != "" {
-		pageURL = fmt.Sprintf("%s/Home/BangumiCoverFlowByDayOfWeek?year=%d&seasonStr=%s", host, season.Year, url.QueryEscape(season.Season))
+	} else if year, name, found := strings.Cut(season, " "); found {
+		pageURL = fmt.Sprintf("%s/Home/BangumiCoverFlowByDayOfWeek?year=%s&seasonStr=%s", host, url.QueryEscape(year), url.QueryEscape(name))
 	}
-	seasons, weeks = mikanScrapePage(pageURL, host, bangumiIdSet)
-
-	totalItem := 0
-	for _, week := range weeks {
-		totalItem += len(week.Items)
-	}
-	return mikanSearchResult{Seasons: seasons, Weeks: weeks, TotalItem: totalItem}
+	return mikanScrapePage(pageURL, host, bangumiIdSet)
 }
 
 // mikanScrapePage 解析 mikan 搜索/季度浏览页面
-func mikanScrapePage(pageURL, host string, bangumiIdSet map[string]bool) ([]MikanSeason, []mikanSearchWeek) {
-	seasons := []MikanSeason{}
-	weeks := []mikanSearchWeek{}
+func mikanScrapePage(pageURL, host string, bangumiIdSet map[string]bool) ([]RssSourceSeason, []RssSourceWeek) {
+	seasons := []RssSourceSeason{}
+	weeks := []RssSourceWeek{}
 	resp, err := httpc.Get(pageURL).Do()
 	if err != nil {
 		slog.Error("获取 Mikan 页面失败", "error", err)
@@ -317,27 +288,21 @@ func mikanScrapePage(pageURL, host string, bangumiIdSet map[string]bool) ([]Mika
 				}
 				dataYear, _ := a.Attr("data-year")
 				dataSeason, _ := a.Attr("data-season")
-				year, err := strconv.Atoi(dataYear)
-				if err != nil {
-					return
-				}
 				label := dataYear + " " + dataSeason
-				selected := strings.HasPrefix(dateText, label)
-				seasons = append(seasons, MikanSeason{
-					Year:        year,
-					Season:      dataSeason,
-					SeasonLabel: label,
-					Select:      &selected,
+				seasons = append(seasons, RssSourceSeason{
+					Value:    label,
+					Label:    label,
+					Selected: strings.HasPrefix(dateText, label),
 				})
 			})
 		})
 	}
 
 	// 解析条目列表
-	parseItems := func(el *goquery.Selection) []mikanSearchItem {
-		items := []mikanSearchItem{}
+	parseItems := func(el *goquery.Selection) []RssSourceAnime {
+		animes := []RssSourceAnime{}
 		if el.Length() == 0 {
-			return items
+			return animes
 		}
 		el.Find("li").Each(func(_ int, li *goquery.Selection) {
 			cover := ""
@@ -352,35 +317,35 @@ func mikanScrapePage(pageURL, host string, bangumiIdSet map[string]bool) ([]Mika
 			}
 			href, _ := a.Attr("href")
 			href = host + href
-			id := mikanIdTailReg.FindString(href)
-			items = append(items, mikanSearchItem{
+			animes = append(animes, RssSourceAnime{
+				ID:     href,
+				URL:    href,
 				Cover:  cover,
 				Title:  strings.TrimSpace(a.Text()),
-				URL:    href,
-				Exists: bangumiIdSet[id],
+				Exists: bangumiIdSet[mikanIdTailReg.FindString(href)],
 			})
 		})
-		return items
+		return animes
 	}
 
 	skBangumis := doc.Find(".sk-bangumi")
 	if skBangumis.Length() == 0 {
-		weeks = append(weeks, mikanSearchWeek{WeekLabel: "Search", Items: parseItems(doc.Find(".an-ul").First())})
-	} else {
-		skBangumis.Each(func(_ int, sk *goquery.Selection) {
-			items := parseItems(sk)
-			if len(items) == 0 {
-				// 番剧为空
-				return
-			}
-			// 星期
-			label := ""
-			if sk.Children().Length() > 0 {
-				label = strings.TrimSpace(sk.Children().Eq(0).Text())
-			}
-			weeks = append(weeks, mikanSearchWeek{WeekLabel: label, Items: items})
-		})
+		weeks = append(weeks, RssSourceWeek{WeekLabel: "Search", Items: parseItems(doc.Find(".an-ul").First())})
+		return seasons, weeks
 	}
+	skBangumis.Each(func(_ int, sk *goquery.Selection) {
+		animes := parseItems(sk)
+		if len(animes) == 0 {
+			// 番剧为空
+			return
+		}
+		// 星期
+		label := ""
+		if sk.Children().Length() > 0 {
+			label = strings.TrimSpace(sk.Children().Eq(0).Text())
+		}
+		weeks = append(weeks, RssSourceWeek{WeekLabel: label, Items: animes})
+	})
 	return seasons, weeks
 }
 
@@ -390,15 +355,15 @@ func MikanFillAni(ani *entity.Ani, subgroupId string) error {
 	if bangumiId == "" {
 		return nil
 	}
-	info := MikanGetInfo(bangumiId)
+	info := mikanGetInfo(bangumiId)
 	if info == nil {
 		return errors.New("获取 Mikan 信息失败")
 	}
 	ani.MikanTitle = info.Title
 	ani.BgmUrl = info.BgmUrl
 	for _, g := range info.Groups {
-		if g.SubgroupId == subgroupId {
-			ani.Subgroup = g.Label
+		if g.ID == subgroupId {
+			ani.Subgroup = g.Name
 		}
 	}
 	return nil

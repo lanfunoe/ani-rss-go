@@ -345,33 +345,6 @@ type BgmRating struct {
 	Score float64 `json:"score"`
 }
 
-// MikanGroup Mikan 字幕组
-type MikanGroup struct {
-	Label      string      `json:"label"`
-	SubgroupId string      `json:"subgroupId"`
-	Rss        string      `json:"rss"`
-	UpdateDay  string      `json:"updateDay"`
-	Items      []MikanItem `json:"items"`
-}
-
-// MikanItem Mikan 条目
-type MikanItem struct {
-	Title      string `json:"title"`
-	Magnet     string `json:"magnet"`
-	FormatSize string `json:"formatSize"`
-	CreatedAt  string `json:"createdAt"`
-	Torrent    string `json:"torrent"`
-}
-
-// MikanInfo Mikan 页面信息
-type MikanInfo struct {
-	URL    string       `json:"url"`
-	Cover  string       `json:"cover"`
-	Title  string       `json:"title"`
-	BgmUrl string       `json:"bgmUrl"`
-	Groups []MikanGroup `json:"groups"`
-}
-
 // WeekAni 周分组
 type WeekAni struct {
 	WeekLabel string `json:"weekLabel"`
