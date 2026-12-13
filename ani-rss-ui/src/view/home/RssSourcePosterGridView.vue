@@ -133,7 +133,6 @@ const open = (url) => window.open(url)
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.45));
   box-shadow: inset 0 0 0 1px var(--app-border);
 }
 
@@ -178,7 +177,7 @@ const open = (url) => window.open(url)
 }
 
 .poster-exists {
-  bottom: 8px;
+  top: 8px;
   left: 8px;
   padding: 0 8px;
   font-size: 11px;
@@ -269,7 +268,7 @@ const open = (url) => window.open(url)
   }
 
   .poster-exists {
-    bottom: 6px;
+    top: 6px;
     left: 6px;
   }
 
