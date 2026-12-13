@@ -36,7 +36,6 @@
 <script setup>
 import {ref, useTemplateRef, watch} from "vue";
 import {useResizeObserver} from "@vueuse/core";
-import {Link} from "@element-plus/icons-vue";
 import {proxyImage} from "@/js/global.js";
 
 const props = defineProps({
@@ -63,7 +62,6 @@ watch(() => props.selected, () => {
   grid.value.querySelector('.poster-panel')?.scrollIntoView({block: 'nearest', behavior: 'smooth'})
 }, {flush: 'post'})
 
-const open = (url) => window.open(url)
 </script>
 
 <style scoped>
