@@ -53,6 +53,7 @@ type Config struct {
 	ProxyPort                        *int                 `json:"proxyPort"`
 	ProxyUsername                    string               `json:"proxyUsername"`
 	ProxyPassword                    string               `json:"proxyPassword"`
+	ProxyType                        string               `json:"proxyType"`
 	DownloadCount                    *int                 `json:"downloadCount"`
 	Login                            *Login               `json:"login"`
 	MultiLoginForbidden              *bool                `json:"multiLoginForbidden"`

@@ -78,6 +78,12 @@ const (
 	BgmTokenAuto  = "AUTO"
 )
 
+// 代理类型
+const (
+	ProxyHTTP  = "HTTP"
+	ProxySOCKS = "SOCKS"
+)
+
 // 排序方式
 const (
 	SortScore        = "SCORE"

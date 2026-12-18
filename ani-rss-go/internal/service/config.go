@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,6 +85,9 @@ func SetConfig(body map[string]json.RawMessage) (bool, error) {
 	if tx.GetProxy() && (strings.TrimSpace(tx.ProxyHost) == "" || utils.Deref(tx.ProxyPort) < 1 || utils.Deref(tx.ProxyPort) > 65535) {
 		return false, errors.New("代理参数不完整")
 	}
+	if tx.ProxyType != entity.ProxyHTTP && tx.ProxyType != entity.ProxySOCKS {
+		return false, fmt.Errorf("代理类型无效: %s", tx.ProxyType)
+	}
 	if err := checkRules("全局排除规则", tx.Exclude); err != nil {
 		return false, err
 	}
@@ -134,17 +136,7 @@ type proxyTestResult struct {
 // TestProxy 使用待测试配置中的代理请求目标地址
 func TestProxy(target string, cfg *entity.Config) (any, error) {
 	target = strings.TrimSpace(target)
-	transport := &http.Transport{}
-	if cfg.GetProxy() && cfg.ProxyHost != "" && utils.Deref(cfg.ProxyPort) > 0 {
-		proxyURL := &url.URL{
-			Scheme: "http",
-			Host:   fmt.Sprintf("%s:%d", cfg.ProxyHost, *cfg.ProxyPort),
-		}
-		if cfg.ProxyUsername != "" && cfg.ProxyPassword != "" {
-			proxyURL.User = url.UserPassword(cfg.ProxyUsername, cfg.ProxyPassword)
-		}
-		transport.Proxy = http.ProxyURL(proxyURL)
-	}
+	transport := &http.Transport{Proxy: httpc.ProxyFunc(config.HTTPProxy(cfg))}
 	client := &http.Client{Transport: transport, Timeout: 20 * time.Second}
 
 	req, err := http.NewRequest(http.MethodGet, target, nil)

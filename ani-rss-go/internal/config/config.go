@@ -71,7 +71,7 @@ func (tx *Tx) Commit() error {
 	defer mu.Unlock()
 	format(tx.Config)
 	current.Store(tx.Config)
-	syncHTTPProxy(tx.Config)
+	httpc.SetProxyConfig(HTTPProxy(tx.Config))
 	return save(tx.Config)
 }
 
@@ -174,6 +174,7 @@ telegram.org
 		ProxyPort:                 new(8080),
 		ProxyUsername:             "",
 		ProxyPassword:             "",
+		ProxyType:                 entity.ProxyHTTP,
 		DownloadCount:             new(0),
 		Login: &entity.Login{
 			Username: DefaultUsername,
@@ -324,7 +325,7 @@ func Load() error {
 			return err
 		}
 	}
-	syncHTTPProxy(&next)
+	httpc.SetProxyConfig(HTTPProxy(&next))
 	return nil
 }
 
@@ -344,16 +345,21 @@ func save(c *entity.Config) error {
 	return nil
 }
 
-// syncHTTPProxy 将配置同步到 HTTP 客户端
-func syncHTTPProxy(c *entity.Config) {
-	httpc.SetProxyConfig(httpc.ProxyConfig{
+// HTTPProxy 设置中的代理参数转换为 HTTP 客户端代理配置
+func HTTPProxy(c *entity.Config) httpc.ProxyConfig {
+	scheme := "http"
+	if c.ProxyType == entity.ProxySOCKS {
+		scheme = "socks5"
+	}
+	return httpc.ProxyConfig{
 		Enable:    c.GetProxy(),
+		Scheme:    scheme,
 		Host:      c.ProxyHost,
 		Port:      utils.Deref(c.ProxyPort),
 		Username:  c.ProxyUsername,
 		Password:  c.ProxyPassword,
 		ProxyList: c.ProxyList,
-	})
+	}
 }
 
 // format 格式化 URL 与路径

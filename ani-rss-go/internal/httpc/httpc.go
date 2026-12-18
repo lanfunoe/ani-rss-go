@@ -14,7 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	"ani-rss-go/internal/buildinfo"
@@ -26,6 +26,7 @@ var UserAgent = fmt.Sprintf("ani-rss-go/%s (https://github.com/lanfunoe/ani-rss-
 // ProxyConfig 代理配置由外部注入，避免循环依赖
 type ProxyConfig struct {
 	Enable    bool
+	Scheme    string // http 或 socks5
 	Host      string
 	Port      int
 	Username  string
@@ -33,11 +34,41 @@ type ProxyConfig struct {
 	ProxyList string // 每行一个域名，命中才走代理
 }
 
-var (
-	proxyMu    sync.RWMutex
-	proxyURL   *url.URL
-	proxyHosts []string
-)
+// ProxyFunc 按域名分流代理，命中 proxyList 才走配置的代理，否则使用环境变量代理
+func ProxyFunc(c ProxyConfig) func(*http.Request) (*url.URL, error) {
+	if !c.Enable || c.Host == "" || c.Port <= 0 {
+		return http.ProxyFromEnvironment
+	}
+	u := &url.URL{Scheme: c.Scheme, Host: fmt.Sprintf("%s:%d", c.Host, c.Port)}
+	// 用户名与密码需同时配置
+	if c.Username != "" && c.Password != "" {
+		u.User = url.UserPassword(c.Username, c.Password)
+	}
+	var hosts []string
+	for s := range strings.SplitSeq(c.ProxyList, "\n") {
+		if s = strings.TrimSpace(s); s != "" {
+			hosts = append(hosts, s)
+		}
+	}
+	return func(req *http.Request) (*url.URL, error) {
+		host := req.URL.Hostname()
+		for _, s := range hosts {
+			if s == host || strings.HasSuffix(host, "."+s) {
+				return u, nil
+			}
+		}
+		return http.ProxyFromEnvironment(req)
+	}
+}
+
+// proxy 全局客户端的代理选择函数
+var proxy atomic.Pointer[func(*http.Request) (*url.URL, error)]
+
+// SetProxyConfig 更新全局代理配置（host 与 port 均有效才启用）
+func SetProxyConfig(c ProxyConfig) {
+	f := ProxyFunc(c)
+	proxy.Store(&f)
+}
 
 // client 全局 HTTP 客户端，Cookie 在请求间共享，重定向最多跟随 10 次
 var client = newClient()
@@ -45,42 +76,13 @@ var client = newClient()
 func newClient() *http.Client {
 	jar, _ := cookiejar.New(nil)
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = proxyFor
+	transport.Proxy = func(req *http.Request) (*url.URL, error) {
+		if f := proxy.Load(); f != nil {
+			return (*f)(req)
+		}
+		return http.ProxyFromEnvironment(req)
+	}
 	return &http.Client{Jar: jar, Transport: transport, Timeout: 20 * time.Second}
-}
-
-// SetProxyConfig 更新全局代理配置（host 与 port 均有效才启用）
-func SetProxyConfig(c ProxyConfig) {
-	var u *url.URL
-	var hosts []string
-	if c.Enable && c.Host != "" && c.Port > 0 {
-		u = &url.URL{Scheme: "http", Host: fmt.Sprintf("%s:%d", c.Host, c.Port)}
-		// 用户名与密码需同时配置
-		if c.Username != "" && c.Password != "" {
-			u.User = url.UserPassword(c.Username, c.Password)
-		}
-		for s := range strings.SplitSeq(c.ProxyList, "\n") {
-			if s = strings.TrimSpace(s); s != "" {
-				hosts = append(hosts, s)
-			}
-		}
-	}
-	proxyMu.Lock()
-	defer proxyMu.Unlock()
-	proxyURL, proxyHosts = u, hosts
-}
-
-// proxyFor 按域名分流代理，命中 proxyList 才走配置的代理，否则使用环境变量代理
-func proxyFor(req *http.Request) (*url.URL, error) {
-	proxyMu.RLock()
-	defer proxyMu.RUnlock()
-	host := req.URL.Hostname()
-	for _, s := range proxyHosts {
-		if s == host || strings.HasSuffix(host, "."+s) {
-			return proxyURL, nil
-		}
-	}
-	return http.ProxyFromEnvironment(req)
 }
 
 // Request 请求构建器
