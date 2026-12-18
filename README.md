@@ -20,6 +20,12 @@
 
 配置文件沿用 Java 版格式（`config.v2.json`、`ani.v2.json`），使用方式与 [ani-rss 文档](https://docs.wushuo.top) 一致。
 
+
+## 运行截图
+![](assets/image-20261218-100938.png)
+
+![](assets/image-20261218-101019.png)
+
 ## 功能
 
 - **订阅**：Mikan、AnimeGarden、AniBT 番剧浏览与 RSS 订阅，备用 RSS，合集下载
