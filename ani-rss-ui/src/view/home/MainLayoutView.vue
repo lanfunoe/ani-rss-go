@@ -1,6 +1,6 @@
 <template>
   <div class="app-shell">
-    <aside class="app-nav">
+    <aside class="app-nav" :class="{'is-transparent': route.meta.transparentNav}">
       <div class="app-brand">
         <img class="app-logo" src="/icon.svg" alt="ANI-RSS">
         <span>ANI-RSS</span>
@@ -12,13 +12,13 @@
           router>
         <el-menu-item index="/home">
           <el-icon>
-            <House/>
+            <Home/>
           </el-icon>
           <span>首页</span>
         </el-menu-item>
         <el-menu-item index="/subscriptions">
           <el-icon>
-            <Collection/>
+            <Bookmark/>
           </el-icon>
           <span>订阅</span>
         </el-menu-item>
@@ -30,13 +30,13 @@
         </el-menu-item>
         <el-menu-item index="/logs">
           <el-icon>
-            <Tickets/>
+            <FileAlt/>
           </el-icon>
           <span>日志</span>
         </el-menu-item>
         <el-menu-item index="/settings">
           <el-icon>
-            <Setting/>
+            <Cog/>
           </el-icon>
           <span>设置</span>
         </el-menu-item>
@@ -109,8 +109,8 @@
 import {computed, markRaw, onMounted, ref} from "vue";
 import {useLocalStorage} from "@vueuse/core";
 import {RouterView, useRoute, useRouter} from "vue-router";
-import {Collection, Download, House, Lock, Setting, Tickets} from "@element-plus/icons-vue";
-import {Desktop, Moon, Sun} from "@vicons/fa";
+import {Lock} from "@element-plus/icons-vue";
+import {Bookmark, Cog, Desktop, Download, FileAlt, Home, Moon, Sun} from "@vicons/fa";
 import {initLayout, store} from "@/js/global.js";
 import * as http from "@/js/http.js";
 
@@ -262,121 +262,159 @@ onMounted(() => {
 }
 
 .app-shell {
+  --nav-rail-width: 72px;
+  --nav-expanded-width: 140px;
   width: 100%;
   height: 100%;
   display: flex;
+  padding-left: var(--nav-rail-width);
+  box-sizing: border-box;
 }
 
+/* 贴视口左侧，收起只显示图标，悬停展开 */
 .app-nav {
-  width: 148px;
-  flex-shrink: 0;
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  width: var(--nav-rail-width);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: var(--app-nav-surface);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
   border-right: 1px solid var(--app-border);
+  transition: width 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+/* 沉浸页面收起时半透明，透出页面背景 */
+.app-nav.is-transparent:not(:hover, :has(:focus-visible)) {
+  background: color-mix(in srgb, var(--body-background-color) 60%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-right-color: transparent;
+}
+
+.app-nav:hover,
+.app-nav:has(:focus-visible) {
+  width: var(--nav-expanded-width);
+  background: var(--body-background-color);
+  box-shadow: 8px 0 32px rgba(0, 0, 0, 0.28);
+  transition-delay: 0.12s;
+}
+
+.app-brand span,
+.app-menu :deep(.el-menu-item span),
+.theme-toggle-btn span {
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.app-nav:hover .app-brand span,
+.app-nav:hover .theme-toggle-btn span,
+.app-nav:hover :deep(.el-menu-item span),
+.app-nav:has(:focus-visible) .app-brand span,
+.app-nav:has(:focus-visible) .theme-toggle-btn span,
+.app-nav:has(:focus-visible) :deep(.el-menu-item span) {
+  opacity: 1;
+  transition-delay: 0.16s;
 }
 
 .app-brand {
-  height: 88px;
+  height: 64px;
+  flex-shrink: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 10px;
+  padding-left: 21px;
   color: var(--el-text-color-primary);
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
 }
 
 .app-logo {
-  width: 36px;
-  height: 36px;
-  filter: drop-shadow(0 4px 12px rgba(232, 104, 67, 0.28));
-  transition: transform 0.22s ease;
-}
-
-.app-brand:hover .app-logo {
-  transform: scale(1.06);
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
 }
 
 .app-menu {
   flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
   border: 0;
   background: none;
-  padding: 4px 0;
+  padding: 4px 0 12px;
 }
 
 .app-menu :deep(.el-menu-item) {
-  position: relative;
-  height: 44px;
-  margin: 6px 12px;
-  padding: 0 12px !important;
+  height: 48px;
+  margin: 4px 8px;
+  padding: 0 0 0 19px !important;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 11px;
-  border: 1px solid transparent !important;
-  color: var(--el-text-color-regular);
+  justify-content: flex-start;
+  gap: 14px;
+  border-radius: 10px;
+  color: var(--el-text-color-primary);
+  font-size: 14px;
   font-weight: 500;
-  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .app-menu :deep(.el-menu-item .el-icon) {
   margin-right: 0;
+  font-size: 18px;
+  color: var(--el-text-color-primary);
+  transition: color 0.15s ease;
 }
 
 .app-menu :deep(.el-menu-item:hover) {
-  background-color: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
+  background-color: color-mix(in srgb, var(--el-text-color-primary) 14%, transparent);
 }
 
 .app-menu :deep(.el-menu-item.is-active) {
-  color: var(--el-color-primary);
+  color: #fff;
   font-weight: 600;
-  background: color-mix(in srgb, var(--el-color-primary) 13%, transparent);
-  border-color: color-mix(in srgb, var(--el-color-primary) 24%, transparent) !important;
-}
-
-.app-menu :deep(.el-menu-item.is-active)::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 18px;
-  border-radius: 0 999px 999px 0;
   background: var(--el-color-primary);
 }
 
+.app-menu :deep(.el-menu-item.is-active .el-icon) {
+  color: #fff;
+}
+
 .app-nav-footer {
-  padding: 12px;
-  border-top: 1px solid var(--app-border);
+  padding: 8px;
 }
 
 .theme-toggle-btn {
   width: 100%;
-  height: 36px;
+  height: 48px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 14px;
+  padding: 0 0 0 19px;
+  border: 0;
   border-radius: 10px;
-  border: 1px solid var(--app-border);
-  background: var(--el-fill-color-lighter);
-  color: var(--el-text-color-regular);
-  font-size: 13px;
+  background: none;
+  color: var(--el-text-color-primary);
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.theme-toggle-btn .el-icon {
+  font-size: 18px;
 }
 
 .theme-toggle-btn:hover {
-  background: var(--el-fill-color-light);
-  border-color: var(--app-border-hover);
-  color: var(--el-text-color-primary);
+  background: color-mix(in srgb, var(--el-text-color-primary) 14%, transparent);
 }
 
 .app-main {
@@ -389,26 +427,29 @@ onMounted(() => {
 @media (max-width: 800px) {
   .app-shell {
     display: block;
+    padding-left: 0;
     padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
   }
 
-  .app-nav {
+  .app-nav,
+  .app-nav:hover,
+  .app-nav:has(:focus-visible) {
     position: fixed;
+    top: auto;
     left: 0;
     bottom: 0;
     z-index: 10;
     width: 100%;
+    overflow: visible;
     padding-bottom: env(safe-area-inset-bottom, 0px);
     border-right: none;
     border-top: 1px solid var(--app-border);
+    box-shadow: none;
+    transition: none;
   }
 
   .app-brand,
   .app-nav-footer {
-    display: none;
-  }
-
-  .app-menu :deep(.el-menu-item.is-active)::before {
     display: none;
   }
 
@@ -419,6 +460,7 @@ onMounted(() => {
     justify-content: space-around;
     gap: 4px;
     padding: 4px;
+    overflow: visible;
     box-sizing: border-box;
   }
 
@@ -432,15 +474,18 @@ onMounted(() => {
     gap: 4px;
     margin: 0;
     padding: 0 4px !important;
+    border-radius: 10px;
     transition: color var(--el-transition-duration), background-color var(--el-transition-duration);
   }
 
   .app-menu :deep(.el-menu-item .el-icon) {
     margin: 0;
+    font-size: 18px;
   }
 
   .app-menu :deep(.el-menu-item span) {
     font-size: 12px;
+    opacity: 1;
   }
 
   .app-main {

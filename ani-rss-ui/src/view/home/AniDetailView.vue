@@ -183,7 +183,8 @@ const canScrollNext = ref(false)
 const ani = computed(() => detail.value.ani)
 const episodes = computed(() => detail.value.episodes || [])
 const firstPlayable = computed(() => episodes.value.find(ep => ep.playItem))
-const overview = computed(() => detail.value.overview?.trim() || '')
+// 逐行去除首尾空白（含全角空格），避免段首缩进不一致
+const overview = computed(() => detail.value.overview?.split('\n').map(line => line.trim()).join('\n').trim() || '')
 const seasonTitle = computed(() => ani.value.ova ? '视频' : `第 ${ani.value.season || 1} 季`)
 
 // 无 TMDB 背景图时以封面模糊铺底
@@ -310,8 +311,9 @@ watch(() => route.params.id, id => {
   isolation: isolate;
 }
 
+/* 铺满视口，延伸到透明侧边栏下方 */
 .detail-backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: -2;
   background-position: center 25%;
@@ -324,7 +326,7 @@ watch(() => route.params.id, id => {
 }
 
 .detail-scrim {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: -1;
   background: linear-gradient(
@@ -578,6 +580,7 @@ watch(() => route.params.id, id => {
   gap: 20px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
+  scroll-padding-inline: 2px;
   scrollbar-width: none;
   --fade-start: 0px;
   --fade-end: 0px;

@@ -24,7 +24,8 @@ const routes = [
     },
     {
         path: '/subscriptions/:id',
-        component: AniDetailView
+        component: AniDetailView,
+        meta: {transparentNav: true}
     },
     {
         path: '/downloads',
