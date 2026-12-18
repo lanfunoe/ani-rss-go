@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"regexp"
 	"strings"
 	"time"
 
@@ -16,9 +15,6 @@ import (
 	"ani-rss-go/internal/httpc"
 	"ani-rss-go/internal/utils"
 )
-
-// majorMinorReg 版本号前两位，仅允许不跨小版本的自动更新
-var majorMinorReg = regexp.MustCompile(`^[Vv]?(\d+\.\d+)`)
 
 // githubUpdateInfo 检测 owner/repo 的最新发布，发布中存在 filename 产物且版本较新时 Update 为 true
 func githubUpdateInfo(owner, repo, filename, currentVersion string) (*entity.UpdateInfo, error) {
@@ -60,12 +56,9 @@ func githubUpdateInfo(owner, repo, filename, currentVersion string) (*entity.Upd
 	}
 
 	latest := strings.ReplaceAll(release.TagName, "v", "")
-	latestMajorMinor := majorMinorReg.FindStringSubmatch(latest)
-	currentMajorMinor := majorMinorReg.FindStringSubmatch(currentVersion)
 	info.Latest = latest
 	info.MarkdownBody = release.Body
 	info.Date = &release.PublishedAt
-	info.AutoUpdate = latestMajorMinor != nil && currentMajorMinor != nil && latestMajorMinor[1] == currentMajorMinor[1]
 
 	update := semver.Compare("v"+latest, "v"+strings.TrimSuffix(currentVersion, "-go")) > 0
 	for _, asset := range release.Assets {

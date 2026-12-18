@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"uuid"
 
 	"github.com/gin-gonic/gin"
 
@@ -132,7 +133,10 @@ func registerAPI(api *gin.RouterGroup) {
 	// AboutController
 	api.POST("/about", handleAbout)
 	api.POST("/runtime", handleRuntimeInfo)
-	api.POST("/stop", handleStop)
+	api.POST("/service/restart", handleRestartService)
+	api.POST("/service/stop", handleStopService)
+	// UpdateController
+	api.POST("/checkUpdate", handleCheckUpdate)
 	api.POST("/update", handleUpdate)
 	// NotificationController + EmbyController
 	api.POST("/testNotification", handleNotificationTest)
@@ -239,9 +243,12 @@ func fail(c *gin.Context, err error) {
 	c.JSON(http.StatusOK, entity.Error(err.Error()))
 }
 
+// instanceID 进程实例标识，前端等待重启时据此区分新旧进程
+var instanceID = uuid.New().String()
+
 // handlePing 存活测试
 func handlePing(c *gin.Context) {
-	ok(c, nil)
+	ok(c, instanceID)
 }
 
 func decodeBase64Param(value string) (string, error) {

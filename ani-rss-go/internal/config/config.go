@@ -13,7 +13,6 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -210,7 +209,6 @@ telegram.org
 		AutoTrackersUpdate:               new(false),
 		TrackersUpdateUrls:               "https://cf.trackerslist.com/best.txt",
 		NotificationTemplate:             notificationTemplate,
-		AutoUpdate:                       new(false),
 		Version:                          "",
 		BgmImageSize:                     "medium",
 		CustomCss:                        "",
@@ -297,24 +295,7 @@ func Load() error {
 	if err := Merge(&next, raw); err != nil {
 		return err
 	}
-	// 填充版本与构建信息，优先使用 -ldflags 注入值
 	next.Version = buildinfo.Version
-	commit := buildinfo.Commit
-	if commit == "" {
-		commit = "unknown"
-		if info, ok := debug.ReadBuildInfo(); ok {
-			for _, s := range info.Settings {
-				if s.Key == "vcs.revision" {
-					commit = s.Value
-				}
-			}
-		}
-	}
-	next.GitInfo = map[string]string{
-		"branch":        cmp.Or(buildinfo.Branch, "dev"),
-		"commitId":      commit,
-		"shortCommitId": commit[:min(len(commit), 7)],
-	}
 	format(&next)
 	current.Store(&next)
 	// 配置文件不存在或缺少登录令牌的签名密钥时写回磁盘，避免重启后已登录的令牌失效

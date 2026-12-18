@@ -471,7 +471,6 @@ type UpdateInfo struct {
 	Latest       string    `json:"latest"`
 	DownloadUrl  string    `json:"downloadUrl"`
 	Update       bool      `json:"update"`
-	AutoUpdate   bool      `json:"autoUpdate"`
 	Sha256       string    `json:"sha256"`
 	Size         int64     `json:"size"`
 	FormatSize   string    `json:"formatSize"`
@@ -481,8 +480,15 @@ type UpdateInfo struct {
 
 // About 关于信息
 type About struct {
-	Version string `json:"version"`
-	UpdateInfo
+	Version string  `json:"version"`
+	GitInfo GitInfo `json:"gitInfo"`
+}
+
+// GitInfo 构建时记录的 Git 信息
+type GitInfo struct {
+	Branch        string `json:"branch"`
+	CommitId      string `json:"commitId"`
+	ShortCommitId string `json:"shortCommitId"`
 }
 
 // RuntimeInfo Go 运行环境信息，内存单位为字节，时间单位为毫秒

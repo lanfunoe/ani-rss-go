@@ -87,7 +87,6 @@ type Config struct {
 	AutoTrackersUpdate               *bool                `json:"autoTrackersUpdate"`
 	TrackersUpdateUrls               string               `json:"trackersUpdateUrls"`
 	NotificationTemplate             string               `json:"notificationTemplate"`
-	AutoUpdate                       *bool                `json:"autoUpdate"`
 	Version                          string               `json:"version"`
 	BgmImageSize                     string               `json:"bgmImageSize"`
 	CustomCss                        string               `json:"customCss"`
@@ -119,7 +118,6 @@ type Config struct {
 	BangumiIniEnabled                *bool                `json:"bangumiIniEnabled"`
 	MaxFileNameBytes                 *int                 `json:"maxFileNameBytes"`
 	LimitLoginAttempts               *bool                `json:"limitLoginAttempts"`
-	GitInfo                          any                  `json:"gitInfo"`
 	ReverseProxyTrustIpListEnabled   *bool                `json:"reverseProxyTrustIpListEnabled"`
 	ReverseProxyTrustIpList          []string             `json:"reverseProxyTrustIpList"`
 	SubtitleIndependentFolderEnabled *bool                `json:"subtitleIndependentFolderEnabled"`
@@ -173,6 +171,5 @@ func (c *Config) GetIpWhitelist() bool   { return utils.Deref(c.IpWhitelist) }
 func (c *Config) GetAutoTrackersUpdate() bool {
 	return utils.Deref(c.AutoTrackersUpdate)
 }
-func (c *Config) GetAutoUpdate() bool        { return utils.Deref(c.AutoUpdate) }
 func (c *Config) GetConfigBackup() bool      { return utils.Deref(c.ConfigBackup) }
 func (c *Config) GetCustomEpisodeFlag() bool { return utils.Deref(c.CustomEpisode) }
