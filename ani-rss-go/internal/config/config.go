@@ -240,7 +240,7 @@ telegram.org
 		Scrape:                           new(false),
 		FollowDay:                        new(14),
 		BangumiIniEnabled:                new(false),
-		MaxFileNameLength:                new(0),
+		MaxFileNameBytes:                 new(240),
 		LimitLoginAttempts:               new(true),
 		ReverseProxyTrustIpList:          []string{"127.0.0.1"},
 		ReverseProxyTrustIpListEnabled:   new(false),

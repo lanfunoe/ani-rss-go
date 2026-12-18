@@ -117,7 +117,7 @@ type Config struct {
 	Scrape                           *bool                `json:"scrape"`
 	FollowDay                        *int                 `json:"followDay"`
 	BangumiIniEnabled                *bool                `json:"bangumiIniEnabled"`
-	MaxFileNameLength                *int                 `json:"maxFileNameLength"`
+	MaxFileNameBytes                 *int                 `json:"maxFileNameBytes"`
 	LimitLoginAttempts               *bool                `json:"limitLoginAttempts"`
 	GitInfo                          any                  `json:"gitInfo"`
 	ReverseProxyTrustIpListEnabled   *bool                `json:"reverseProxyTrustIpListEnabled"`

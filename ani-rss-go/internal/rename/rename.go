@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"ani-rss-go/internal/config"
 	"ani-rss-go/internal/entity"
@@ -25,7 +26,7 @@ func Rename(ani *entity.Ani, item *entity.Item) bool {
 	title := ani.Title
 
 	if ani.GetOva() {
-		item.ReName = Del(title, true)
+		item.ReName = truncateFileName(Del(title, true))
 		return true
 	}
 
@@ -112,17 +113,22 @@ func Rename(ani *entity.Ani, item *entity.Item) bool {
 	renameTemplate = strings.ReplaceAll(renameTemplate, "${themoviedbName}", ani.ThemoviedbName)
 	renameTemplate = Del(renameTemplate, true)
 
-	reName := CleanName(renameTemplate)
-
-	if maxLen := utils.Deref(cfg.MaxFileNameLength); maxLen > 0 {
-		runes := []rune(reName)
-		if len(runes) > maxLen {
-			reName = string(runes[:maxLen])
-		}
-	}
-
-	item.ReName = reName
+	item.ReName = truncateFileName(CleanName(renameTemplate))
 	return true
+}
+
+// truncateFileName 按 UTF-8 字节上限截断主文件名，上限小于等于 0 时不截断
+func truncateFileName(name string) string {
+	limit := utils.Deref(config.Get().MaxFileNameBytes)
+	if limit <= 0 || len(name) <= limit {
+		return name
+	}
+	end := limit
+	// 截断位置在多字节字符中间时，退到该字符首字节
+	for end > 0 && !utf8.RuneStart(name[end]) {
+		end--
+	}
+	return strings.TrimSpace(name[:end])
 }
 
 // TemplateOf 获取重命名模板
