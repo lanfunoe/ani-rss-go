@@ -17,7 +17,6 @@ import (
 	"ani-rss-go/internal/buildinfo"
 	"ani-rss-go/internal/config"
 	"ani-rss-go/internal/logsink"
-	"ani-rss-go/internal/service"
 	"ani-rss-go/internal/store"
 	"ani-rss-go/internal/task"
 	"ani-rss-go/internal/web"
@@ -43,8 +42,6 @@ func main() {
 		slog.Error("加载订阅失败", "error", err)
 		os.Exit(1)
 	}
-	// 备份前会清理未被订阅使用的封面，需在订阅加载后执行
-	service.Backup()
 
 	task.Start()
 	slog.Info("version: " + buildinfo.Version)

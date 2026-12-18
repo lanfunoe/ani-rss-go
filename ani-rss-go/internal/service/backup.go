@@ -20,19 +20,21 @@ import (
 // backupMu 定时备份与导出设置互斥
 var backupMu sync.Mutex
 
-// Backup 开启自动备份时清理过期备份，并将设置备份为 backup/yyyy-MM-dd.zip，当天已备份则跳过
+// backupNameLayout 备份文件名的时间格式 yyyyMMddHHmmss
+const backupNameLayout = "20060102150405"
+
+// Backup 清理过期备份，并将设置备份为 backup/yyyyMMddHHmmss.zip
 func Backup() {
-	cfg := config.Get()
-	if !cfg.GetConfigBackup() {
-		return
-	}
 	backupMu.Lock()
 	defer backupMu.Unlock()
+	backupLocked()
+}
 
+func backupLocked() {
 	backupDir := filepath.Join(config.ConfigDir(), "backup")
-	clearBackup(backupDir, utils.DerefOr(cfg.ConfigBackupDay, 7))
+	clearBackup(backupDir, utils.DerefOr(config.Get().ConfigBackupDay, 7))
 
-	name := time.Now().Format(time.DateOnly) + ".zip"
+	name := time.Now().Format(backupNameLayout) + ".zip"
 	backupFile := filepath.Join(backupDir, name)
 	if _, err := os.Stat(backupFile); err == nil {
 		return
@@ -54,7 +56,6 @@ func Backup() {
 	}
 	if err != nil {
 		slog.Error("备份失败 "+name, "error", err)
-		// 删除不完整的备份，避免当天不再重试
 		os.Remove(backupFile)
 		return
 	}
@@ -111,7 +112,7 @@ func writeBackup(w io.Writer) error {
 	return zipWriter.Close()
 }
 
-// clearBackup 删除超过保留天数的 yyyy-MM-dd.zip 备份
+// clearBackup 删除超过保留天数的 yyyyMMddHHmmss.zip 与 yyyy-MM-dd.zip 备份
 func clearBackup(backupDir string, days int) {
 	entries, err := os.ReadDir(backupDir)
 	if err != nil {
@@ -122,7 +123,11 @@ func clearBackup(backupDir string, days int) {
 		if entry.IsDir() || filepath.Ext(entry.Name()) != ".zip" {
 			continue
 		}
-		t, err := time.ParseInLocation(time.DateOnly, strings.TrimSuffix(entry.Name(), ".zip"), time.Local)
+		mainName := strings.TrimSuffix(entry.Name(), ".zip")
+		t, err := time.ParseInLocation(backupNameLayout, mainName, time.Local)
+		if err != nil {
+			t, err = time.ParseInLocation(time.DateOnly, mainName, time.Local)
+		}
 		if err != nil {
 			slog.Error(err.Error())
 			continue
@@ -141,6 +146,7 @@ func clearBackup(backupDir string, days int) {
 func ImportBackup(reader *zip.Reader) error {
 	backupMu.Lock()
 	defer backupMu.Unlock()
+	backupLocked()
 	cfgDir := config.ConfigDir()
 	if err := os.RemoveAll(filepath.Join(cfgDir, "torrents")); err != nil {
 		return err

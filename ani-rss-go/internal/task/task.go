@@ -235,7 +235,7 @@ func cronTask() {
 		fn   func()
 	}{
 		// 每天 0 点备份
-		{"0 0 0 * * *", service.Backup},
+		{"0 0 0 * * *", autoBackup},
 		// 每天 1 点更新 Trackers
 		{"0 0 1 * * *", autoTrackersUpdate},
 	}
@@ -257,4 +257,11 @@ func autoTrackersUpdate() {
 	if err := download.UpdateTrackers(cfg); err != nil {
 		slog.Error("更新 Trackers 失败", "error", err)
 	}
+}
+
+func autoBackup() {
+	if !config.Get().GetConfigBackup() {
+		return
+	}
+	service.Backup()
 }
