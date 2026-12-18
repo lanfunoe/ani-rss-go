@@ -101,10 +101,12 @@
             </el-input>
           </div>
           <div class="connection-field">
-            <label class="connection-field-label">密码</label>
+            <label class="connection-field-label">
+              {{ props.config.downloadToolType === 'Transmission' ? '密码' : '密码 / Token' }}
+            </label>
             <el-input
                 v-model.trim="props.config.downloadToolPassword"
-                placeholder="password"
+                :placeholder="props.config.downloadToolType === 'Transmission' ? 'password' : '密码或 API Token'"
                 show-password
                 autocomplete="new-password">
               <template #prefix>
@@ -299,7 +301,6 @@
 </template>
 
 <script setup>
-import SettingsItem from "@/view/custom/SettingsItem.vue";
 import {ref} from "vue";
 import {ElMessage} from "element-plus";
 import {Check, FolderOpened, Key, Link, User} from "@element-plus/icons-vue";
@@ -625,8 +626,12 @@ let props = defineProps(['config'])
 }
 
 .tool-card-desc {
+  max-width: 100%;
   font-size: 11px;
   color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .connection-grid {

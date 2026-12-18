@@ -171,9 +171,11 @@
               class="view-mode-switch"
               @change="selectName = ''">
             <template #default="{ item }">
-              <el-icon :title="item.label" :aria-label="item.label">
-                <component :is="item.icon"/>
-              </el-icon>
+              <el-tooltip :content="item.label" placement="top" :show-after="300">
+                <span class="view-mode-option" :aria-label="item.label">
+                  <el-icon><component :is="item.icon"/></el-icon>
+                </span>
+              </el-tooltip>
             </template>
           </el-segmented>
         </div>
@@ -305,10 +307,11 @@ const [DefineGroupList, ReuseGroupList] = createReusableTemplate({
 })
 
 const VIEW_MODE_OPTIONS = [
-  {value: 'grid', label: '海报墙', icon: Grid},
-  {value: 'list', label: '列表', icon: List}
+  {value: 'list', label: '列表模式', icon: List},
+  {value: 'grid', label: '海报墙模式', icon: Grid}
 ]
-const viewMode = useLocalStorage('rss-source-view-mode', 'grid')
+// 默认使用列表模式，用户切换后自动持久化到 localStorage
+const viewMode = useLocalStorage('rss-source-view-mode', 'list')
 
 // 批量添加订阅
 const rssList = ref([])
@@ -555,7 +558,7 @@ const copy = (v) => {
 
 <style scoped>
 .el-collapse {
-  --el-collapse-header-height: 62px;
+  --el-collapse-header-height: 52px;
 }
 
 .match-radio-list {
@@ -643,7 +646,7 @@ const copy = (v) => {
 
 .search-section {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   padding: 10px 12px;
   margin-bottom: 12px;
@@ -663,6 +666,35 @@ const copy = (v) => {
 
 .view-mode-switch {
   flex-shrink: 0;
+  height: 32px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--app-border);
+  background: var(--el-bg-color);
+  --el-segmented-bg-color: var(--el-bg-color);
+  --el-segmented-item-selected-bg-color: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+  --el-segmented-item-selected-color: var(--el-color-primary);
+  --el-segmented-item-hover-bg-color: var(--el-fill-color-light);
+  --el-segmented-item-active-bg-color: var(--el-fill-color);
+  --el-border-radius-base: 6px;
+}
+
+.view-mode-switch :deep(.el-segmented__item) {
+  padding: 0;
+  min-height: 26px;
+}
+
+.view-mode-switch :deep(.el-segmented__item-selected) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 38%, transparent);
+}
+
+.view-mode-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 26px;
+  font-size: 15px;
 }
 
 .search-header :deep(.el-input) {
@@ -707,12 +739,13 @@ const copy = (v) => {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px;
-  margin-bottom: 12px;
+  padding: 4px;
+  margin-bottom: 10px;
   border-radius: 10px;
   border: 1px solid var(--app-border);
   background: var(--el-fill-color-lighter);
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .sk-week-tab {
@@ -723,6 +756,8 @@ const copy = (v) => {
 }
 
 .catalog-skeleton-list {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -733,18 +768,19 @@ const copy = (v) => {
 .catalog-skeleton-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 62px;
-  padding: 0 12px;
+  gap: 14px;
+  height: 92px;
+  padding: 8px 14px;
   border-radius: 11px;
   border: 1px solid var(--app-border);
   background: var(--el-fill-color-lighter);
+  flex-shrink: 0;
 }
 
 .sk-cover {
-  width: 44px;
-  height: 44px;
-  border-radius: 9px;
+  width: 56px;
+  height: 76px;
+  border-radius: 8px;
   flex-shrink: 0;
 }
 
@@ -827,12 +863,24 @@ const copy = (v) => {
 }
 
 .source-anime-row :deep(> .el-collapse-item__header) {
-  padding: 0 12px;
-  margin-bottom: 6px;
-  border-radius: 11px;
+  height: 92px;
+  padding: 8px 14px;
+  margin-bottom: 8px;
+  border-radius: 12px;
   border: 1px solid var(--app-border);
   background: var(--el-fill-color-lighter);
+  overflow: hidden;
   transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+/* Element Plus 2.x 的 collapse 标题容器默认未设置 min-width: 0，超长标题会撑破容器 */
+.source-anime-row :deep(> .el-collapse-item__header > .el-collapse-item__title),
+.group-content :deep(.el-collapse-item__title) {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
 }
 
 .source-anime-row :deep(> .el-collapse-item__header:hover) {
@@ -846,27 +894,31 @@ const copy = (v) => {
 }
 
 .collapse-title {
+  width: 100%;
   min-width: 0;
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   padding-right: 10px;
+  overflow: hidden;
 }
 
 .cover {
-  border-radius: 9px;
+  border-radius: 8px;
   border: 1px solid var(--app-border);
   cursor: pointer;
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  height: 76px;
   object-fit: cover;
   flex-shrink: 0;
-  transition: transform 0.18s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .cover:hover {
-  transform: scale(1.06);
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
 }
 
 .title-text {
@@ -875,7 +927,7 @@ const copy = (v) => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
   text-align: left;
