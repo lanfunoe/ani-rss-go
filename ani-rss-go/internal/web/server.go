@@ -114,6 +114,7 @@ func registerAPI(api *gin.RouterGroup) {
 	api.POST("/setAni", handleSetAni)
 	api.POST("/deleteAni", handleDeleteAni)
 	api.POST("/listAni", handleListAni)
+	api.POST("/aniDetail", handleAniDetail)
 	api.POST("/updateTotalEpisodeNumber", handleUpdateTotalEpisodeNumber)
 	api.POST("/batchEnable", handleBatchEnable)
 	api.POST("/refreshAll", handleRefreshAll)

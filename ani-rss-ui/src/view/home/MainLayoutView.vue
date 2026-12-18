@@ -6,7 +6,7 @@
         <span>ANI-RSS</span>
       </div>
       <el-menu
-          :default-active="route.path"
+          :default-active="`/${route.path.split('/')[1]}`"
           :ellipsis="false"
           class="app-menu"
           router>

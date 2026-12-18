@@ -21,6 +21,13 @@ export let setConfig = (config) => api.post('api/setConfig', config);
 export let listAni = () => api.post('api/listAni')
 
 /**
+ * 订阅详情
+ * @param id 订阅 id
+ * @returns {Promise<unknown>}
+ */
+export let aniDetail = (id) => api.post('api/aniDetail', {id})
+
+/**
  * 添加订阅
  * @param ani 订阅
  * @returns {Promise<unknown>}

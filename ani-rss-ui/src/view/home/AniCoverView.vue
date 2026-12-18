@@ -130,12 +130,14 @@
 
 <script setup>
 import {computed, ref} from "vue";
+import {useRouter} from "vue-router";
 import {Delete, Edit as EditIcon, Files, Fold, Picture, Refresh, RefreshRight, Star} from "@element-plus/icons-vue";
 import {ElMessage, ElText} from "element-plus";
 import {coverClickAction, showLastDownloadTime, showScore, toApiFile} from "@/js/global.js";
 import {fromNow} from "@/js/format.js";
 import * as http from "@/js/http.js";
 
+const router = useRouter()
 const actionsVisible = ref(false)
 const props = defineProps(["item"])
 
@@ -189,10 +191,12 @@ const scrape = force => {
 }
 
 const handleCoverClick = () => {
-  const action = ['edit', 'playlist', 'cover'].includes(coverClickAction.value)
-      ? coverClickAction.value
-      : 'cover'
-  emit(action, props.item)
+  const action = coverClickAction.value
+  if (['edit', 'playlist', 'cover'].includes(action)) {
+    emit(action, props.item)
+    return
+  }
+  router.push(`/subscriptions/${encodeURIComponent(props.item.id)}`)
 }
 
 const openBgmUrl = it => {

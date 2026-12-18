@@ -92,6 +92,22 @@ func handleDownloadPath(c *gin.Context) {
 	ok(c, service.DownloadPathPreview(in))
 }
 
+// handleAniDetail 订阅详情
+func handleAniDetail(c *gin.Context) {
+	in, okBind := bind[struct {
+		ID string `json:"id"`
+	}](c)
+	if !okBind {
+		return
+	}
+	detail, err := service.GetAniDetail(in.ID)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, detail)
+}
+
 // handleRefreshAni 刷新单个订阅
 func handleRefreshAni(c *gin.Context) {
 	in, okBind := bind[struct {

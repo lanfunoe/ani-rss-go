@@ -281,6 +281,7 @@ type tmdbDetail struct {
 	VoteCount      int     `json:"vote_count"`
 	Runtime        int     `json:"runtime"`
 	EpisodeRunTime []int   `json:"episode_run_time"`
+	SeasonCount    int     `json:"number_of_seasons"`
 	PosterPath     string  `json:"poster_path"`
 	BackdropPath   string  `json:"backdrop_path"`
 	Genres         []struct {
@@ -429,6 +430,15 @@ func getTmdbImages(tmdb *entity.Tmdb, ova bool) (*tmdbImages, error) {
 		return nil, err
 	}
 	return &out, nil
+}
+
+// tmdbImageURL 拼接 TMDB 图片地址，size 如 original、w500
+func tmdbImageURL(tmdbPath, size string) string {
+	if tmdbPath == "" {
+		return ""
+	}
+	host := cmp.Or(strings.TrimRight(config.Get().TmdbImage, "/"), "https://image.tmdb.org")
+	return host + "/t/p/" + size + tmdbPath
 }
 
 const fallbackTmdbApiKey = "450e4f651e1c93e31383e20f8e731e5f"

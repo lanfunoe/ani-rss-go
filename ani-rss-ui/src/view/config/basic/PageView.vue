@@ -155,6 +155,7 @@
         <div class="page-field">
           <label class="page-field-label">点击封面行为</label>
           <el-select v-model="coverClickAction" class="full-width">
+            <el-option label="详情页" value="detail"/>
             <el-option label="编辑订阅" value="edit"/>
             <el-option label="视频列表" value="playlist"/>
             <el-option label="编辑封面" value="cover"/>

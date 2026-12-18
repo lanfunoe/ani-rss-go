@@ -338,8 +338,7 @@ func saveTmdbImage(tmdbPath, saveFile string, force bool) {
 	if !force && utils.Exists(saveFile) {
 		return
 	}
-	host := cmp.Or(strings.TrimRight(config.Get().TmdbImage, "/"), "https://image.tmdb.org")
-	resp, err := httpc.Get(host + "/t/p/original" + tmdbPath).Do()
+	resp, err := httpc.Get(tmdbImageURL(tmdbPath, "original")).Do()
 	if err != nil {
 		return
 	}

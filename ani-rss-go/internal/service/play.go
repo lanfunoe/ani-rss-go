@@ -41,6 +41,10 @@ func PlayList(rssURL string) ([]PlayItem, error) {
 	if ani == nil {
 		return nil, errors.New("订阅不存在")
 	}
+	return playItems(ani), nil
+}
+
+func playItems(ani *entity.Ani) []PlayItem {
 	items := []PlayItem{}
 	seen := map[string]bool{}
 	_ = filepath.WalkDir(download.GetDownloadPath(ani), func(path string, d os.DirEntry, err error) error {
@@ -77,7 +81,7 @@ func PlayList(rssURL string) ([]PlayItem, error) {
 	slices.SortStableFunc(items, func(a, b PlayItem) int {
 		return cmp.Compare(a.Episode, b.Episode)
 	})
-	return items, nil
+	return items
 }
 
 // OpenMediaFile 打开位于任一订阅下载目录内的视频或字幕文件，拒绝目录越界与越界符号链接

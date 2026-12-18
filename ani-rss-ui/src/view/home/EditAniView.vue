@@ -86,6 +86,7 @@ const editAni = () => {
       .then(res => {
         ElMessage.success(res.message)
         window.$reLoadList?.()
+        emit('saved')
         dialogVisible.value = false
       })
       .finally(callback.value)
@@ -116,6 +117,8 @@ const show = (item) => {
   move.value = false
   dialogVisible.value = true
 }
+
+const emit = defineEmits(['saved'])
 
 defineExpose({
   show
