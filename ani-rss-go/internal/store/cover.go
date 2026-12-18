@@ -40,8 +40,8 @@ func CoverName(coverURL string) string {
 //go:embed cover.png
 var defaultCover []byte
 
-// SaveCover 下载封面到本地，返回相对 files 目录的路径，地址为空或下载失败时返回默认封面 cover.png
-func SaveCover(coverURL string) string {
+// ensureDefaultCover 确保默认封面文件存在，返回其相对 files 目录的路径
+func ensureDefaultCover() string {
 	filesDir := coverDir()
 	_ = os.MkdirAll(filesDir, 0o755)
 
@@ -50,11 +50,29 @@ func SaveCover(coverURL string) string {
 	if _, err := os.Stat(defaultFile); errors.Is(err, fs.ErrNotExist) {
 		_ = os.WriteFile(defaultFile, defaultCover, 0o644)
 	}
+	return cover
+}
+
+// cachedCover 本地已缓存的封面，不发起网络请求
+func cachedCover(coverURL string) (string, bool) {
+	if coverURL == "" {
+		return ensureDefaultCover(), true
+	}
+	name := CoverName(coverURL)
+	if _, err := os.Stat(filepath.Join(coverDir(), filepath.FromSlash(name))); err != nil {
+		return "", false
+	}
+	return name, true
+}
+
+// SaveCover 下载封面到本地，返回相对 files 目录的路径，地址为空或下载失败时返回默认封面 cover.png
+func SaveCover(coverURL string) string {
+	cover := ensureDefaultCover()
 	if coverURL == "" {
 		return cover
 	}
 	name := CoverName(coverURL)
-	file := filepath.Join(filesDir, filepath.FromSlash(name))
+	file := filepath.Join(coverDir(), filepath.FromSlash(name))
 	_ = os.MkdirAll(filepath.Dir(file), 0o755)
 	if _, err := os.Stat(file); err == nil {
 		return name

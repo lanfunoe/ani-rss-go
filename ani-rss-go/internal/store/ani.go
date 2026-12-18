@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"sync"
 	"time"
@@ -138,6 +139,7 @@ func LoadAniList() error {
 	if err := json.Unmarshal(data, &list); err != nil {
 		return err
 	}
+	var missingCover []*entity.Ani
 	for _, ani := range list {
 		if ani.ReleaseDate.IsZero() {
 			// 兼容旧版以年、月、日字段保存的首播日期
@@ -147,7 +149,12 @@ func LoadAniList() error {
 			}
 		}
 		// 自动修补缺失的封面
-		ani.Cover = SaveCover(ani.Image)
+		if cover, ok := cachedCover(ani.Image); ok {
+			ani.Cover = cover
+		} else {
+			ani.Cover = ensureDefaultCover()
+			missingCover = append(missingCover, ani)
+		}
 		// 补全默认字段
 		FillAni(ani)
 	}
@@ -155,7 +162,36 @@ func LoadAniList() error {
 	aniList = list
 	aniMu.Unlock()
 	slog.Debug("加载订阅完成", "count", len(list))
+	if len(missingCover) > 0 {
+		go repairMissingCovers(missingCover)
+	}
 	return nil
+}
+
+// repairMissingCovers 下载缺失的封面，订阅图片地址未变时更新封面并保存
+func repairMissingCovers(anis []*entity.Ani) {
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("补齐封面异常", "error", r, "stack", string(debug.Stack()))
+		}
+	}()
+	updated := false
+	for _, ani := range anis {
+		cover := SaveCover(ani.Image)
+		if cover == ani.Cover {
+			continue
+		}
+		if tx := BeginAni(ani.ID); tx != nil {
+			if tx.Image == ani.Image {
+				tx.Cover = cover
+				updated = true
+			}
+			tx.Commit()
+		}
+	}
+	if updated {
+		SyncAniList()
+	}
 }
 
 // SyncAniList 保存订阅
