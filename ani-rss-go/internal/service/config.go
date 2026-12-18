@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 	"uuid"
 
 	"github.com/PuerkitoBio/goquery"
@@ -87,6 +88,10 @@ func SetConfig(body map[string]json.RawMessage) (bool, error) {
 	}
 	if tx.ProxyType != entity.ProxyHTTP && tx.ProxyType != entity.ProxySOCKS {
 		return false, fmt.Errorf("代理类型无效: %s", tx.ProxyType)
+	}
+	// 上限不足一个 UTF-8 字符时文件名会被截断为空
+	if n := utils.Deref(tx.MaxFileNameBytes); n != 0 && n < utf8.UTFMax {
+		return false, fmt.Errorf("最大文件名长度需为 0 或不小于 %d 字节", utf8.UTFMax)
 	}
 	if err := checkRules("全局排除规则", tx.Exclude); err != nil {
 		return false, err

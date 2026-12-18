@@ -35,15 +35,6 @@ const (
 	githubRepo  = "ani-rss-go"
 )
 
-// UpdateResult 发起更新的结果
-type UpdateResult int
-
-const (
-	UpdateStarted UpdateResult = iota
-	UpdateInProgress
-	UpdateUnavailable
-)
-
 // CheckUpdate 检测 GitHub 最新发布版本，结果缓存一分钟
 // 下载信息取与当前平台对应的发布产物 ani-rss-go-<GOOS>-<GOARCH>[v<GOARM>][.exe]
 func CheckUpdate() (*entity.UpdateInfo, error) {
@@ -74,9 +65,12 @@ func CheckUpdate() (*entity.UpdateInfo, error) {
 }
 
 // StartUpdate 下载新版本替换当前程序，3 秒后以相同参数与环境变量原地重启
-func StartUpdate() (UpdateResult, error) {
+func StartUpdate() error {
+	if runtime.GOOS == "windows" {
+		return errors.New("Windows 不支持自动更新，请手动下载新版本")
+	}
 	if !updating.CompareAndSwap(false, true) {
-		return UpdateInProgress, nil
+		return errors.New("已有更新任务正在进行")
 	}
 	started := false
 	defer func() {
@@ -87,21 +81,18 @@ func StartUpdate() (UpdateResult, error) {
 
 	info, err := CheckUpdate()
 	if err != nil {
-		return 0, err
+		return err
 	}
 	if !info.Update {
-		return UpdateUnavailable, nil
+		return errors.New("当前没有可用更新")
 	}
-	if runtime.GOOS == "windows" {
-		return 0, errors.New("Windows 不支持自动更新，请手动下载新版本")
-	}
-	slog.Info("开始更新至 v" + info.Latest)
+	slog.Info("开始更新", "version", info.Latest)
 	exe, err := installUpdate(info)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	started = true
-	slog.Info("已更新到 v" + info.Latest + "，正在重启")
+	slog.Info("更新完成，正在重启", "version", info.Latest)
 	go func() {
 		time.Sleep(3 * time.Second)
 		// 成功时不会返回
@@ -109,7 +100,7 @@ func StartUpdate() (UpdateResult, error) {
 		slog.Error("重启失败，新版本将在下次启动时生效", "error", err)
 		updating.Store(false)
 	}()
-	return UpdateStarted, nil
+	return nil
 }
 
 // installUpdate 下载并校验新版本后原子替换当前程序，返回程序路径
@@ -141,21 +132,22 @@ func installUpdate(info *entity.UpdateInfo) (string, error) {
 		return "", err
 	}
 	defer os.Remove(temp)
-	slog.Info(fmt.Sprintf("开始下载更新 v%s，文件大小 %s", info.Latest, info.FormatSize), "url", info.DownloadUrl)
+	slog.Info("开始下载更新", "version", info.Latest, "size", info.FormatSize, "url", info.DownloadUrl)
 	hash := sha256.New()
 	progress := &downloadProgress{version: info.Latest, size: info.Size, lastPercent: -1}
 	size, err := io.Copy(io.MultiWriter(file, hash, progress), resp.Body)
 	if err = errors.Join(err, file.Sync(), file.Close()); err != nil {
 		return "", err
 	}
-	slog.Info(fmt.Sprintf("更新 v%s 下载结束，开始校验文件", info.Latest))
+	slog.Info("更新下载结束，开始校验文件", "version", info.Latest)
 	if size != info.Size {
 		return "", errors.New("下载出现问题")
 	}
 	if hex.EncodeToString(hash.Sum(nil)) != info.Sha256 {
 		return "", errors.New("更新文件的 sha256 不匹配")
 	}
-	slog.Info(fmt.Sprintf("更新 v%s 下载进度 100%%（%s），文件校验通过", info.Latest, info.FormatSize))
+	slog.Info("更新下载进度", "version", info.Latest, "percent", 100, "downloaded", info.FormatSize, "size", info.FormatSize)
+	slog.Info("更新文件校验通过", "version", info.Latest)
 	if err := os.Rename(temp, exe); err != nil {
 		return "", err
 	}
@@ -177,8 +169,8 @@ func (p *downloadProgress) Write(b []byte) (int, error) {
 	}
 	if percent := p.downloaded * 100 / p.size; percent != p.lastPercent {
 		p.lastPercent = percent
-		slog.Info(fmt.Sprintf("更新 v%s 下载进度 %d%%（%s / %s）", p.version, percent,
-			utils.FormatSize(p.downloaded, true), utils.FormatSize(p.size, true)))
+		slog.Info("更新下载进度", "version", p.version, "percent", percent,
+			"downloaded", utils.FormatSize(p.downloaded, true), "size", utils.FormatSize(p.size, true))
 	}
 	return len(b), nil
 }

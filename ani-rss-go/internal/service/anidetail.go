@@ -19,7 +19,7 @@ import (
 type AniDetail struct {
 	Ani         *entity.Ani        `json:"ani"`
 	Overview    string             `json:"overview"`
-	Genres     []string           `json:"genres"`
+	Genres      []string           `json:"genres"`
 	SeasonCount int                `json:"seasonCount"`
 	Backdrop    string             `json:"backdrop"`
 	Logo        string             `json:"logo"`
@@ -107,11 +107,11 @@ func tmdbAniDetail(ani *entity.Ani) AniDetail {
 	return out
 }
 
-// attachPlayItems 本地视频关联到同集数的 TMDB 集，未匹配的单独追加；不修改入参
+// attachPlayItems 本地视频关联到同集数的 TMDB 集，同集多余文件或未匹配的单独追加；不修改入参
 func attachPlayItems(episodes []AniDetailEpisode, plays []PlayItem) []AniDetailEpisode {
 	out := slices.Clone(episodes)
 	for _, play := range plays {
-		if i := slices.IndexFunc(episodes, func(ep AniDetailEpisode) bool { return ep.Episode == play.Episode }); i >= 0 {
+		if i := slices.IndexFunc(episodes, func(ep AniDetailEpisode) bool { return ep.Episode == play.Episode }); i >= 0 && out[i].PlayItem == nil {
 			out[i].PlayItem = &play
 			continue
 		}

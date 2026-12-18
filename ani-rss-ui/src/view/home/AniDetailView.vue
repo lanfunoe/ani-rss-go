@@ -32,7 +32,8 @@
           </template>
         </el-skeleton>
 
-        <el-empty v-else-if="!ani" description="订阅不存在或已删除">
+        <el-empty v-else-if="!ani" :description="loadError || '订阅不存在或已删除'">
+          <el-button v-if="loadError" bg text icon="Refresh" @click="load">重试</el-button>
           <el-button bg text icon="Back" @click="goBack">返回</el-button>
         </el-empty>
 
@@ -174,6 +175,7 @@ const overviewRef = ref()
 const episodeRowRef = ref()
 
 const loading = ref(false)
+const loadError = ref('')
 const detail = ref({})
 const overviewExpanded = ref(false)
 const overviewOverflow = ref(false)
@@ -281,13 +283,19 @@ const load = async () => {
   }
   const seq = ++loadSeq
   loading.value = true
+  let error = ''
   const data = await http.aniDetail(id)
       .then(res => res.data)
-      .catch(() => ({}))
+      .catch(e => {
+        error = e.message || '加载失败'
+      })
   if (seq !== loadSeq) {
     return
   }
-  detail.value = data
+  if (data) {
+    detail.value = data
+  }
+  loadError.value = error
   loading.value = false
 }
 

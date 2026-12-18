@@ -3,25 +3,14 @@ package service
 
 import (
 	"cmp"
-	"runtime/debug"
 
 	"ani-rss-go/internal/buildinfo"
 	"ani-rss-go/internal/entity"
 )
 
-// About 版本与构建信息，优先使用 -ldflags 注入值
+// About 版本与构建信息
 func About() *entity.About {
-	commit := buildinfo.Commit
-	if commit == "" {
-		commit = "unknown"
-		if info, ok := debug.ReadBuildInfo(); ok {
-			for _, s := range info.Settings {
-				if s.Key == "vcs.revision" {
-					commit = s.Value
-				}
-			}
-		}
-	}
+	commit := buildinfo.CommitID()
 	return &entity.About{
 		Version: buildinfo.Version,
 		GitInfo: entity.GitInfo{

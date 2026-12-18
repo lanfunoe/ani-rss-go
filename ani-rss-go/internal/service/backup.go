@@ -3,6 +3,7 @@ package service
 import (
 	"archive/zip"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -27,39 +28,39 @@ const backupNameLayout = "20060102150405"
 func Backup() {
 	backupMu.Lock()
 	defer backupMu.Unlock()
-	backupLocked()
+	if err := backupLocked(); err != nil {
+		slog.Error("备份设置失败", "error", err)
+	}
 }
 
-func backupLocked() {
+func backupLocked() error {
 	backupDir := filepath.Join(config.ConfigDir(), "backup")
 	clearBackup(backupDir, utils.DerefOr(config.Get().ConfigBackupDay, 7))
 
 	name := time.Now().Format(backupNameLayout) + ".zip"
 	backupFile := filepath.Join(backupDir, name)
 	if _, err := os.Stat(backupFile); err == nil {
-		return
+		return nil
 	}
 
 	slog.Info("正在备份设置 " + name)
 	if err := os.MkdirAll(backupDir, 0o755); err != nil {
-		slog.Error("备份失败 "+name, "error", err)
-		return
+		return fmt.Errorf("%s: %w", name, err)
 	}
 	f, err := os.Create(backupFile)
 	if err != nil {
-		slog.Error("备份失败 "+name, "error", err)
-		return
+		return fmt.Errorf("%s: %w", name, err)
 	}
 	err = writeBackup(f)
 	if closeErr := f.Close(); err == nil {
 		err = closeErr
 	}
 	if err != nil {
-		slog.Error("备份失败 "+name, "error", err)
 		os.Remove(backupFile)
-		return
+		return fmt.Errorf("%s: %w", name, err)
 	}
 	slog.Info("备份设置成功 " + name)
+	return nil
 }
 
 // WriteBackup 将设置打包写入 w
@@ -146,7 +147,9 @@ func clearBackup(backupDir string, days int) {
 func ImportBackup(reader *zip.Reader) error {
 	backupMu.Lock()
 	defer backupMu.Unlock()
-	backupLocked()
+	if err := backupLocked(); err != nil {
+		return fmt.Errorf("导入前备份当前设置失败: %w", err)
+	}
 	cfgDir := config.ConfigDir()
 	if err := os.RemoveAll(filepath.Join(cfgDir, "torrents")); err != nil {
 		return err
