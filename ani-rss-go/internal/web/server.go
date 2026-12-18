@@ -162,11 +162,6 @@ func registerAPI(api *gin.RouterGroup) {
 	api.POST("/upload", handleUpload)
 	api.POST("/uploadAndReadToBase64", handleUploadAndReadToBase64)
 	api.POST("/uploadAndRead", handleUploadAndRead)
-	// WebUIController
-	api.POST("/webui/upload", handleWebUIUpload)
-	api.POST("/webui/delete", handleWebUIDelete)
-	api.POST("/webui/getUpdate", handleWebUIGetUpdate)
-	api.POST("/webui/update", handleWebUIUpdate)
 	api.GET("/proxyImage", handleProxyImage)
 	// CollectionController
 	api.POST("/startCollection", handleStartCollection)

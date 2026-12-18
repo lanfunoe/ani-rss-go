@@ -538,11 +538,3 @@ type Themes struct {
 	Tags   []string `json:"tags"`
 	Themes []Theme  `json:"themes"`
 }
-
-// WebUI 上传的 WebUI 描述文件 webui.json
-type WebUI struct {
-	Owner    string `json:"owner"`
-	Repo     string `json:"repo"`
-	Version  string `json:"version"`
-	Filename string `json:"filename"`
-}

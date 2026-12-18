@@ -13,8 +13,6 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-
-	"ani-rss-go/internal/service"
 )
 
 // dist 内嵌的前端构建产物，由 build.sh 从 ani-rss-ui/dist 复制到此目录
@@ -36,20 +34,13 @@ func uiFS(webDir string) fs.FS {
 	return ui
 }
 
-// locate 返回首个包含文件 name 的资源目录，均不存在时返回 nil
-func locate(layers []fs.FS, name string) fs.FS {
-	for _, fsys := range layers {
-		if info, err := fs.Stat(fsys, name); err == nil && !info.IsDir() {
-			return fsys
-		}
-	}
-	return nil
+func isFile(fsys fs.FS, name string) bool {
+	info, err := fs.Stat(fsys, name)
+	return err == nil && !info.IsDir()
 }
 
 // serveStatic 返回前端资源，无扩展名路径回退到对应 html 或 index.html
-// 上传的 WebUI 中存在的文件优先于 ui
-func serveStatic(c *gin.Context, ui fs.FS) {
-	layers := []fs.FS{os.DirFS(service.WebUIDir()), ui}
+func serveStatic(c *gin.Context, fsys fs.FS) {
 	name := strings.TrimPrefix(path.Clean(c.Request.URL.Path), "/")
 	if name == "" {
 		name = "index.html"
@@ -57,12 +48,11 @@ func serveStatic(c *gin.Context, ui fs.FS) {
 	ext := path.Ext(name)
 	if ext == "" {
 		name += ".html"
-		if locate(layers, name) == nil {
+		if !isFile(fsys, name) {
 			name = "index.html"
 		}
 	}
-	fsys := locate(layers, name)
-	if fsys == nil {
+	if !isFile(fsys, name) {
 		c.String(http.StatusNotFound, "404 Not Found !")
 		return
 	}
